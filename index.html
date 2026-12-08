@@ -1499,6 +1499,10 @@ function dbMetricToClient(mr, goalRow, metricAbsMap){
     m.periodLabel = dbPeriodToClient(goalRow.period_type);
     m.customDays = goalRow.custom_period_days;
     m.stepsMode = mr.steps_mode || 'daily';
+  } else if(mr.metric_type === 'water' && goalRow.category === 'water'){
+    m.perPeriod = true;
+    m.periodLabel = 'day';
+    m.unit = 'fl oz';
   } else if(mr.metric_type === 'custom_activity'){
     m.periodLabel = dbPeriodToClient(goalRow.period_type);
     m.customDays = goalRow.custom_period_days;
@@ -1807,7 +1811,9 @@ async function syncFuelfamNow(){
   }
   await loadFuelfamLink();
   await loadGoalsFromSupabase();
-  if(!data.hasNutritionGoal){
+  if(data.errors && data.errors.length){
+    showToast("Sync had a problem — " + data.errors[0]);
+  } else if(!data.hasNutritionGoal){
     showToast("Synced, but you don't have a nutrition goal yet to log food into");
   } else if(data.foodInserted === 0 && data.waterInserted === 0){
     showToast('Up to date — nothing new since last sync');
@@ -2366,12 +2372,8 @@ function celebrateStreak(opts){
   const overlay = document.getElementById('celebration-overlay');
   const card = document.getElementById('celebration-card');
   const videoSrc = type === 'milestone' ? MILESTONE_VIDEO[num] : pickRandomCelebrationVideo();
-  if(type === 'random' && !videoSrc){
-    // Pool emptied out from under us (or never finished loading) — nothing
-    // to show; move straight on rather than leave a broken card up.
-    closeCelebration();
-    return;
-  }
+  // A random celebration with no video available (empty/unloaded pool)
+  // falls through to the confetti badge below rather than doing nothing.
   const shareBtn = `<button class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="closeCelebration(); openShareSheet(${num}, '${unitWord}', ${jsAttr(goalTitle || '')});">Share this streak</button>`;
   const dayBannerText = `${unitWord.charAt(0).toUpperCase()+unitWord.slice(1)} ${num}`;
   const banners = type === 'random' ? `
@@ -2631,13 +2633,26 @@ function checkAndCelebrate(g, key, streakValue, unitWord, muted, runId){
     if(prevRun !== runId){
       if(prevRun !== undefined){
         Object.keys(g.streakCelebrations).forEach(k => {
-          if(k.startsWith(key + '_m') || (k.startsWith(key + '_r') && /^\d+$/.test(k.slice(key.length + 2)))){
+          if(k.startsWith(key + '_m') || ((k.startsWith(key + '_r') || k.startsWith(key + '_p')) && /^\d+$/.test(k.slice(key.length + 2)))){
             delete g.streakCelebrations[k];
           }
         });
       }
       g.streakCelebrations[runKey] = runId;
     }
+  }
+  // Anything that isn't a daily streak (week / month / custom period) never
+  // uses the numbered Day-milestone videos — those are day-themed. It always
+  // gets a random reward video instead (or the confetti badge if the pool is
+  // empty). Its own '_p' key namespace keeps old milestone history from
+  // ever blocking it.
+  if(unitWord && unitWord !== 'day'){
+    const periodKey = key + '_p' + streakValue;
+    if(g.streakCelebrations[periodKey]) return;
+    g.streakCelebrations[periodKey] = true;
+    if(g.hidden) return;
+    queueCelebration({ type:'random', num: streakValue, forceMuted: !!muted, unitWord, goalTitle: g.title });
+    return;
   }
   if(STREAK_MILESTONES.includes(streakValue)){
     const milestoneKey = key + '_m' + streakValue;
@@ -2667,14 +2682,10 @@ function checkAndCelebrate(g, key, streakValue, unitWord, muted, runId){
 // meaningful for today; logging or editing a past day never triggers a popup.
 function checkNutritionCelebrations(g){
   if(currentLogDate !== todayKey()) return;
-  g.metrics.filter(m => m.enabled).forEach(m => {
-    const target = parseFloat(m.value) || 0;
-    // Only celebrate once today itself is inside the accomplished range —
-    // otherwise a partial log would "celebrate" yesterday's streak.
-    if(!isNutritionMetricAccomplished(m.key, nutritionMetricDailyValue(g, m.key, todayKey()), target)) return;
-    const streak = nutritionMetricStreak(g, m);
-    checkAndCelebrate(g, 'nutri_' + m.key, streak, 'day', false, dailyRunId(streak));
-  });
+  // One combined streak: only celebrate once TODAY has every macro in range.
+  if(!nutritionDayAccomplished(g, todayKey())) return;
+  const streak = nutritionGoalStreak(g);
+  checkAndCelebrate(g, 'nutri', streak, 'day', false, dailyRunId(streak));
   saveGoals();
 }
 
@@ -2737,13 +2748,15 @@ const CATEGORY_ACCENT = {
   nutrition: 'var(--cat-nutrition)',
   steps: 'var(--cat-steps)',
   withhold: 'var(--cat-withhold)',
-  custom: 'var(--cat-custom)'
+  custom: 'var(--cat-custom)',
+  water: 'var(--c-water)'
 };
 // Same colors as CATEGORY_ACCENT but as real hex, so JS can alpha-blend them
 // (a CSS var() string can't be converted to rgba() at render time).
 const CATEGORY_ACCENT_HEX = {
   nutrition: '#6FBF3E',
   steps: '#3E8FD6',
+  water: '#2FA7D6',
   withhold: '#1B2A54',
   custom: '#8B5FBF'
 };
@@ -2792,6 +2805,7 @@ function render(view, payload){
   else if(view === 'nutrition-form') app.innerHTML = viewNutritionForm();
   else if(view === 'nutrition-results') app.innerHTML = viewNutritionResults();
   else if(view === 'steps-form') app.innerHTML = viewStepsForm();
+  else if(view === 'water-form') app.innerHTML = viewWaterForm();
   else if(view === 'custom-form') app.innerHTML = viewCustomForm();
   else if(view === 'withhold-form') app.innerHTML = viewWithholdForm();
   else if(view === 'digest-preview') app.innerHTML = viewDigestPreview();
@@ -3072,8 +3086,11 @@ function goalCardHtml(g){
   const pct = goalProgressPct(g);
   let headline = null;
   if(g.category === 'nutrition'){
-    const best = bestNutritionStreak(g);
-    if(best) headline = { streak: best.streak, word: streakLabel(best.streak, 'day', best.metric.label), unit: 'day' };
+    const ns = nutritionGoalStreak(g);
+    if(ns > 0) headline = { streak: ns, word: streakLabel(ns, 'day', 'Nutrition'), unit: 'day' };
+  } else if(g.category === 'water'){
+    const ws = waterGoalStreak(g);
+    if(ws > 0) headline = { streak: ws, word: streakLabel(ws, 'day', 'Water'), unit: 'day' };
   } else if(g.category === 'steps'){
     const m = g.metrics[0];
     const s = stepsStreak(g);
@@ -3383,6 +3400,49 @@ function nutritionDailyTargetStreak(getDayValue, createdAt, key, target){
   if(isNutritionMetricAccomplished(key, getDayValue(todayKey()), target)) count++;
   return count;
 }
+// ---- Nutrition streak = ONE streak for the whole day: every enabled
+// calories/protein/fat/carbs target must be inside its accomplished range.
+// Water is deliberately NOT part of it — water is its own goal type now.
+function nutritionStreakMetrics(g){
+  return g.metrics.filter(m => m.enabled && m.key !== 'water' && parseFloat(m.value) > 0);
+}
+function nutritionDayAccomplished(g, dateStr){
+  const ms = nutritionStreakMetrics(g);
+  if(ms.length === 0) return false;
+  return ms.every(m => isNutritionMetricAccomplished(m.key, nutritionMetricDailyValue(g, m.key, dateStr), parseFloat(m.value) || 0));
+}
+function nutritionGoalStreak(g){
+  const earliest = g.createdAt ? dateKey(new Date(g.createdAt)) : todayKey();
+  let count = 0;
+  let cursor = addDays(new Date(), -1);
+  while(dateKey(cursor) >= earliest){
+    if(nutritionDayAccomplished(g, dateKey(cursor))){ count++; cursor = addDays(cursor, -1); }
+    else break;
+  }
+  if(nutritionDayAccomplished(g, todayKey())) count++;
+  return count;
+}
+function longestNutritionGoalStreak(g){
+  const endKey = todayKey();
+  let cursor = g.createdAt ? new Date(g.createdAt) : new Date();
+  let best = 0, running = 0;
+  while(dateKey(cursor) <= endKey){
+    if(nutritionDayAccomplished(g, dateKey(cursor))){ running++; if(running > best) best = running; }
+    else running = 0;
+    cursor = addDays(cursor, 1);
+  }
+  return best;
+}
+// ---- Water goal (its own goal type): daily, inside water's range ----
+function waterGoalTarget(g){ return parseFloat((g.metrics[0] || {}).value) || 0; }
+function waterGoalStreak(g){
+  const t = waterGoalTarget(g);
+  return nutritionDailyTargetStreak(date => waterTotalOnDate(g, date), g.createdAt, 'water', t);
+}
+function longestWaterGoalStreak(g){
+  const t = waterGoalTarget(g);
+  return longestNutritionDailyTargetStreak(date => waterTotalOnDate(g, date), g.createdAt, 'water', t);
+}
 function nutritionMetricStreak(g, m){
   return nutritionDailyTargetStreak(date => nutritionMetricDailyValue(g, m.key, date), g.createdAt, m.key, parseFloat(m.value) || 0);
 }
@@ -3513,7 +3573,7 @@ function longestWithholdStreak(g){
 // not the local m.abs draft cache goalCardHtml/forEachAb use elsewhere.
 // ---------------------------------------------------------------------
 function goalStatsHeaderHtml(g){
-  const emoji = { nutrition:'🍽️', steps:'👣', custom:'✅', withhold:'🚫' }[g.category] || '🎯';
+  const emoji = { nutrition:'🍽️', water:'💧', steps:'👣', custom:'✅', withhold:'🚫' }[g.category] || '🎯';
   const created = new Date(g.createdAt || Date.now());
   const dayNum = Math.max(1, Math.floor((Date.now() - created.getTime()) / 86400000) + 1);
   return `
@@ -3548,23 +3608,18 @@ function goalStatsStreakSectionHtml(g){
     `;
   }
   if(g.category === 'nutrition'){
-    const enabled = g.metrics.filter(m => m.enabled && parseFloat(m.value) > 0);
-    if(enabled.length === 0) return '';
-    const rows = enabled.map(m => {
-      const style = metricStyle(m.key);
-      const current = nutritionMetricStreak(g, m);
-      const longest = longestNutritionMetricStreak(g, m);
-      return `
-        <div class="stat-metric-row" style="background:${style.soft};">
-          <div class="stat-metric-label">${style.emoji} ${m.label}</div>
-          <div class="stat-metric-nums">
-            <span style="color:${streakColor(current)};">🔥 ${current}</span>
-            <span class="best">🏆 ${longest}</span>
-          </div>
-        </div>
-      `;
-    }).join('');
-    return `<div class="stat-section-title">Streaks by macro</div>${rows}`;
+    if(nutritionStreakMetrics(g).length === 0) return '';
+    return `
+      <div class="stat-section-title">Streak</div>
+      ${statBoxPairHtml(nutritionGoalStreak(g), longestNutritionGoalStreak(g), 'day', CATEGORY_ACCENT_HEX.nutrition)}
+      <div class="hint" style="margin-top:6px;">A day counts when calories, protein, fat and carbs are all in range.</div>
+    `;
+  }
+  if(g.category === 'water'){
+    return `
+      <div class="stat-section-title">Streak</div>
+      ${statBoxPairHtml(waterGoalStreak(g), longestWaterGoalStreak(g), 'day', CATEGORY_ACCENT_HEX.water)}
+    `;
   }
   if(g.category === 'steps'){
     const m = g.metrics[0];
@@ -3600,7 +3655,7 @@ function metricAbRowsHtml(goalId, metricKey){
 function goalStatsAbSectionHtml(g){
   const enabled = g.metrics.filter(m => m.enabled);
   if(g.category === 'nutrition'){
-    const withTarget = enabled.filter(m => parseFloat(m.value) > 0);
+    const withTarget = enabled.filter(m => m.key !== 'water' && parseFloat(m.value) > 0);
     if(withTarget.length === 0) return '';
     return `
       <div class="stat-section-title">Accountability Buddy</div>
@@ -3720,12 +3775,16 @@ function goalStatsCompletionSectionHtml(g){
     const slipDays = new Set((g.slipLog||[]).map(e => e.date).filter(d => d >= createdKey && d <= todayKey())).size;
     rows = completionRowHtml('Slip-free days', { done: Math.max(0, total - slipDays), total, unit: 'day', current: null }, accent);
   } else if(g.category === 'nutrition'){
-    rows = g.metrics.filter(m => m.enabled && parseFloat(m.value) > 0).map(m => {
-      const style = metricStyle(m.key);
-      const target = parseFloat(m.value) || 0;
-      const st = dailyCompletionStats(g, d => isNutritionMetricAccomplished(m.key, nutritionMetricDailyValue(g, m.key, d), target));
-      return completionRowHtml(`${style.emoji} ${m.label}`, st, accent);
-    }).join('');
+    rows = completionRowHtml('🍽️ Days all macros in range', dailyCompletionStats(g, d => nutritionDayAccomplished(g, d)), accent) +
+      nutritionStreakMetrics(g).map(m => {
+        const style = metricStyle(m.key);
+        const target = parseFloat(m.value) || 0;
+        const st = dailyCompletionStats(g, d => isNutritionMetricAccomplished(m.key, nutritionMetricDailyValue(g, m.key, d), target));
+        return completionRowHtml(`${style.emoji} ${m.label}`, st, accent);
+      }).join('');
+  } else if(g.category === 'water'){
+    const t = waterGoalTarget(g);
+    rows = completionRowHtml('💧 Days in range', dailyCompletionStats(g, d => t > 0 && isNutritionMetricAccomplished('water', waterTotalOnDate(g, d), t)), accent);
   } else if(g.category === 'steps'){
     const m = g.metrics[0];
     const target = parseFloat(m.value) || 0;
@@ -3796,18 +3855,21 @@ function goalProgressPct(g){
   ensureLogArrays(g);
   if(g.category === 'nutrition'){
     const totals = todayFoodTotals(g);
-    const water = todayWaterTotal(g);
-    const enabled = g.metrics.filter(m => m.enabled);
+    const enabled = g.metrics.filter(m => m.enabled && m.key !== 'water');
     if(!enabled.length) return 0;
     let sum = 0, count = 0;
     enabled.forEach(m => {
-      const val = m.key === 'water' ? water : (totals[m.key]||0);
+      const val = totals[m.key]||0;
       const target = parseFloat(m.value)||0;
       if(target <= 0) return;
       sum += nutritionMacroAccomplishmentPct(m.key, val, target);
       count++;
     });
     return count ? Math.round(sum/count) : 0;
+  }
+  if(g.category === 'water'){
+    const t = waterGoalTarget(g);
+    return t > 0 ? Math.round(nutritionMacroAccomplishmentPct('water', todayWaterTotal(g), t)) : 0;
   }
   if(g.category === 'steps'){
     const m = g.metrics[0];
@@ -3861,7 +3923,14 @@ function viewCategory(){
         <div class="icon" style="background:${withOpacity(CATEGORY_ACCENT_HEX.nutrition,0.16)};">${targetGlyph()}</div>
         <div>
           <h3>Weight / Nutrition Goals</h3>
-          <p>We'll calculate your daily calories, protein, fat, carbs, and water using the current USDA intake guidelines.</p>
+          <p>We'll calculate your daily calories, protein, fat, and carbs using the current USDA intake guidelines.</p>
+        </div>
+      </button>
+      <button class="category-option" onclick="pickCategory('water')">
+        <div class="icon" style="background:${withOpacity(CATEGORY_ACCENT_HEX.water,0.16)};"><span style="font-size:22px;">💧</span></div>
+        <div>
+          <h3>Water Goal</h3>
+          <p>A daily water target on its own — separate from nutrition, with its own streak.</p>
         </div>
       </button>
       <button class="category-option" onclick="pickCategory('steps')">
@@ -3892,6 +3961,7 @@ function pickCategory(cat){
   draft.category = cat;
   if(cat === 'nutrition') render('nutrition-form');
   else if(cat === 'steps') render('steps-form');
+  else if(cat === 'water') render('water-form');
   else if(cat === 'withhold') render('withhold-form');
   else render('custom-form');
 }
@@ -4165,8 +4235,7 @@ function calculateAndContinue(){
     { key:'calories', label:'Calories', unit:'kcal', value: result.calories, originalValue: result.calories, enabled:true, motivation:false, abs:[] },
     { key:'protein', label:'Protein', unit:'g', value: result.proteinG, originalValue: result.proteinG, enabled:true, motivation:false, abs:[] },
     { key:'fat', label:'Fat', unit:'g', value: result.fatG, originalValue: result.fatG, enabled:true, motivation:false, abs:[] },
-    { key:'carbs', label:'Carbs', unit:'g', value: result.carbG, originalValue: result.carbG, enabled:true, motivation:false, abs:[] },
-    { key:'water', label:'Water', unit:'fl oz', value: result.waterOz, originalValue: result.waterOz, enabled:true, motivation:false, abs:[] }
+    { key:'carbs', label:'Carbs', unit:'g', value: result.carbG, originalValue: result.carbG, enabled:true, motivation:false, abs:[] }
   ];
   render('nutrition-results');
 }
@@ -4200,7 +4269,7 @@ function viewNutritionResults(){
     </div>
 
     ${tipCardHtml('motivation', "Each target below has its own \"Motivation mode\" toggle — turn it on to invite an Accountability Buddy for just that one, like water or protein. They'll only hear from us if you fall behind. Totally optional.")}
-    ${draft.metrics.map((m, i) => metricCardHtml(m, i)).join('')}
+    ${draft.metrics.map((m, i) => m.key === 'water' ? '' : metricCardHtml(m, i)).join('')}
 
     <div class="btn-row">
       <button class="btn btn-primary btn-block" onclick="saveGoalAndFinish('Weight / Nutrition Goals')">${saveGoalBtnLabel()}</button>
@@ -4298,6 +4367,7 @@ function removeAb(i, j){ draft.metrics[i].abs.splice(j,1); render(currentResults
 function currentResultsView(){
   if(draft.category==='nutrition') return 'nutrition-results';
   if(draft.category==='steps') return 'steps-form';
+  if(draft.category==='water') return 'water-form';
   if(draft.category==='withhold') return 'withhold-form';
   return 'custom-form';
 }
@@ -4484,6 +4554,9 @@ function editGoal(id){
     Object.assign(draft, clone.nutritionInputs);
     draft.driResult = calculateDRI(draft);
     render('nutrition-results');
+  } else if(g.category === 'water'){
+    draft.period = 'day';
+    render('water-form');
   } else if(g.category === 'steps'){
     draft.period = clone.metrics[0].periodLabel;
     draft.customDays = clone.metrics[0].customDays;
@@ -4521,6 +4594,86 @@ function wizardBack(fallbackView){
 }
 function saveGoalBtnLabel(){
   return (draft && draft.editingGoalId) ? 'Save changes' : 'Save this goal';
+}
+
+// ---------------------------------------------------------------------
+// STEP: WATER GOAL — its own goal type (not part of nutrition)
+// ---------------------------------------------------------------------
+function viewWaterForm(){
+  if(!draft.metrics.length){
+    const legacy = (primaryNutritionGoal() || { metrics: [] }).metrics.find(x => x.key === 'water');
+    draft.metrics = [{ key:'water', label:'Water', unit:'fl oz', value: legacy ? legacy.value : '', enabled:true, motivation:false, abs:[], perPeriod:true, periodLabel:'day' }];
+  }
+  const m = draft.metrics[0];
+  m.periodLabel = 'day';
+  return `
+    <div class="wizard-head">
+      <div class="back-btn" onclick="wizardBack('category')">${chevron()}</div>
+      <div>
+        <div class="step-title">Water Goal</div>
+        <div class="step-sub">One daily target — logged on its own.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="field">
+        <label>Daily water target (fl oz)</label>
+        <input type="number" min="1" placeholder="e.g. 100" value="${m.value}" oninput="draft.metrics[0].value=this.value">
+        <div class="hint">A day counts when you land between 93% and 160% of your target.</div>
+      </div>
+      ${motivationBlockHtml(0)}
+      <div class="btn-row">
+        <button class="btn btn-primary btn-block" onclick="saveWaterGoal()">${saveGoalBtnLabel()}</button>
+      </div>
+    </div>
+  `;
+}
+function saveWaterGoal(){
+  if(!(parseFloat(draft.metrics[0].value) > 0)){ showToast('Enter a daily water target first'); return; }
+  draft.metrics[0].periodLabel = 'day';
+  saveGoalAndFinish('Water Goal');
+}
+function waterLogCardHtml(g, hideTitle){
+  const d = currentLogDate;
+  const total = waterTotalOnDate(g, d);
+  const streak = waterGoalStreak(g);
+  const isToday = d === todayKey();
+  return `
+    <div class="log-goal-card">
+      ${hideTitle ? '' : `<h2>${g.title}</h2>`}
+      <div class="log-goal-sub">${isToday ? "Today's" : dayLabel(d) + "'s"} water</div>
+      ${miniMetricRowHtml('Water', total, waterGoalTarget(g), 'fl oz', 'water', streak)}
+      <div class="log-tool">
+        <div class="log-tool-head"><span class="name">💧 Log water for ${dayLabel(d).toLowerCase()}</span></div>
+        <div class="steps-input-row">
+          <input type="number" min="1" id="water-input-${g.id}" placeholder="e.g. 16 (fl oz)">
+          <button class="btn btn-primary" style="padding:11px 18px; font-size:14px;" onclick="logWaterGoal('${g.id}')">Add</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+async function logWaterGoal(goalId){
+  const g = goals.find(x => x.id === goalId);
+  const input = document.getElementById('water-input-'+goalId);
+  const val = parseFloat(input.value);
+  if(!val || val <= 0){ showToast('Enter an amount first'); return; }
+  const m = g.metrics[0];
+  const { data, error } = await sbClient.from('goal_metric_logs').insert({
+    goal_metric_id: m.id, log_date: currentLogDate, value: val
+  }).select().single();
+  if(error){ showToast("Couldn't log water — " + error.message); return; }
+  g.waterLog.push({ id: data.id, date: data.log_date, amount: data.value, loggedAt: new Date(data.logged_at).getTime() });
+  checkWaterCelebration(g);
+  showToast(`+${val} fl oz logged`);
+  openGoalStatsModal(goalId);
+}
+function checkWaterCelebration(g){
+  if(currentLogDate !== todayKey()) return;
+  const t = waterGoalTarget(g);
+  if(!isNutritionMetricAccomplished('water', waterTotalOnDate(g, todayKey()), t)) return;
+  const streak = waterGoalStreak(g);
+  checkAndCelebrate(g, 'water', streak, 'day', false, dailyRunId(streak));
+  saveGoals();
 }
 
 // ---------------------------------------------------------------------
@@ -4898,6 +5051,7 @@ function goalStatsLogSectionHtml(g){
   ensureLogArrays(g);
   if(currentLogDate > todayKey()) currentLogDate = todayKey();
   const card = g.category === 'nutrition' ? nutritionLogCardHtml(g, true)
+    : g.category === 'water' ? waterLogCardHtml(g, true)
     : g.category === 'steps' ? stepsLogCardHtml(g, true)
     : g.category === 'withhold' ? withholdLogCardHtml(g, true)
     : customLogCardHtml(g, true);
@@ -4910,18 +5064,17 @@ function goalStatsLogSectionHtml(g){
 function nutritionLogCardHtml(g, hideTitle){
   const d = currentLogDate;
   const totals = foodTotalsOnDate(g, d);
-  const water = waterTotalOnDate(g, d);
-  const waterMetric = g.metrics.find(m => m.key === 'water');
   const macroMetrics = g.metrics.filter(m => m.enabled && m.key !== 'water');
   const isToday = d === todayKey();
+  const dayStreak = nutritionGoalStreak(g);
 
   return `
     <div class="log-goal-card">
       ${hideTitle ? '' : `<h2>${g.title}</h2>`}
       <div class="log-goal-sub">${isToday ? "Today's" : dayLabel(d) + "'s"} progress</div>
 
-      ${macroMetrics.map(m => miniMetricRowHtml(m.label, totals[m.key]||0, m.value, m.unit, m.key, nutritionMetricStreak(g, m))).join('')}
-      ${waterMetric && waterMetric.enabled ? miniMetricRowHtml('Water', water, waterMetric.value, waterMetric.unit, 'water', nutritionMetricStreak(g, waterMetric)) : ''}
+      ${dayStreak > 0 ? `<div class="mini-metric-streak" style="color:${streakColor(dayStreak)}; margin-bottom:10px;">${dayStreak} ${streakLabel(dayStreak, 'day', 'Nutrition')}</div>` : ''}
+      ${macroMetrics.map(m => miniMetricRowHtml(m.label, totals[m.key]||0, m.value, m.unit, m.key, 0)).join('')}
 
       <div class="log-tool">
         <div class="log-tool-head"><span class="name">✏️ Manual Entry</span></div>
@@ -4931,7 +5084,6 @@ function nutritionLogCardHtml(g, hideTitle){
           <div class="me-field"><label>PROTEIN (g)</label><input type="number" min="0" id="me-protein-${g.id}" value="0"></div>
           <div class="me-field"><label>FAT (g)</label><input type="number" min="0" id="me-fat-${g.id}" value="0"></div>
           <div class="me-field"><label>CARBS (g)</label><input type="number" min="0" id="me-carbs-${g.id}" value="0"></div>
-          <div class="me-field"><label>WATER (oz)</label><input type="number" min="0" id="me-water-${g.id}" value="0"></div>
         </div>
         <div class="btn-row" style="margin-top:12px;">
           <button class="btn btn-primary btn-block" onclick="addManualEntry('${g.id}')">Add to log</button>
@@ -4943,7 +5095,6 @@ function nutritionLogCardHtml(g, hideTitle){
             <span>🥩 <b>${totals.protein||0}g</b></span>
             <span>🥑 <b>${totals.fat||0}g</b></span>
             <span>🌾 <b>${totals.carbs||0}g</b></span>
-            <span>💧 <b>${water||0}oz</b></span>
           </div>
         </div>
       </div>
@@ -4980,7 +5131,8 @@ async function addManualEntry(goalId){
   const protein = parseFloat(document.getElementById('me-protein-'+goalId).value)||0;
   const fat = parseFloat(document.getElementById('me-fat-'+goalId).value)||0;
   const carbs = parseFloat(document.getElementById('me-carbs-'+goalId).value)||0;
-  const water = parseFloat(document.getElementById('me-water-'+goalId).value)||0;
+  const waterEl = document.getElementById('me-water-'+goalId);
+  const water = waterEl ? (parseFloat(waterEl.value)||0) : 0;
 
   if(calories===0 && protein===0 && fat===0 && carbs===0 && water===0){
     showToast('Enter at least one value before logging');
@@ -5208,7 +5360,7 @@ function editUsername(){
   });
 }
 
-const CATEGORY_LABEL = { nutrition: 'Weight / Nutrition', steps: 'Steps', withhold: 'Withhold / Abstain', custom: 'Custom' };
+const CATEGORY_LABEL = { nutrition: 'Weight / Nutrition', water: 'Water', steps: 'Steps', withhold: 'Withhold / Abstain', custom: 'Custom' };
 function profileGoalsListSectionHtml(){
   if(goals.length === 0){
     return `
@@ -5218,7 +5370,7 @@ function profileGoalsListSectionHtml(){
       </div>
     `;
   }
-  const order = { nutrition: 0, steps: 1, withhold: 2, custom: 3 };
+  const order = { nutrition: 0, water: 1, steps: 2, withhold: 3, custom: 4 };
   const sorted = [...goals].sort((a,b) => (order[a.category]??9) - (order[b.category]??9));
   return `
     <div class="profile-section">
@@ -5637,7 +5789,31 @@ function challengeItemUserLogs(ch, item, userId){
 function getChallengeItemPeriodWindow(ch, item, refDateStr){
   return getPeriodWindow({ createdAt: parseDateKey(ch.startDate).getTime() }, { periodLabel: item.periodLabel, customDays: item.customDays }, refDateStr);
 }
+// Nutrition items score against the same accomplished RANGE personal goals
+// use: inside the range = full points; just outside (within 10% of target)
+// = tier 2; within 30% = tier 3; further = the "below" tier. Today only
+// scores once it's actually in range — the partial tiers apply when the day
+// is finished, so a half-eaten day doesn't flash a misleading score.
+function challengeNutritionTierPoints(item, val, target, isToday){
+  if(!(target > 0)) return item.ptsBelow;
+  const range = nutritionAccomplishedRange(item.metricKey, target);
+  if(val >= range.lower && val <= range.upper) return item.ptsFull;
+  if(isToday) return 0;
+  const outside = (val < range.lower ? range.lower - val : val - range.upper) / target;
+  if(outside <= 0.10) return item.ptsNinety;
+  if(outside <= 0.30) return item.ptsSeventy;
+  return item.ptsBelow;
+}
+function challengeNutritionLabels(item){
+  const t = NUTRITION_TOLERANCE[item.metricKey] || { belowPct:0, abovePct:0 };
+  const lo = Math.round((1 - t.belowPct) * 100), hi = Math.round((1 + t.abovePct) * 100);
+  return { full: `In range (${lo}%–${hi}%)`, ninety: 'Within 10% outside range', seventy: 'Within 30% outside range', below: 'Further out' };
+}
 function challengeItemDailyPoints(item, logs, dateStr){
+  if(item.category === 'nutrition'){
+    const v = logs.filter(l => l.date === dateStr).reduce((sum,l) => sum + (parseFloat(l.value)||0), 0);
+    return challengeNutritionTierPoints(item, v, parseFloat(item.targetValue) || 0, dateStr === todayKey());
+  }
   if(item.category === 'withhold'){
     const slipped = logs.some(l => l.date === dateStr && l.slipped);
     return slipped ? item.ptsBelow : item.ptsFull;
@@ -6114,10 +6290,11 @@ function challengePointsEditRowHtml(it, i){
   return `
     <div class="points-edit-card" style="border-left:3px solid ${style.color};">
       <div class="points-edit-title">${style.emoji} ${it.label}</div>
-      <div class="points-edit-row"><label>Hit it (100%)</label><input type="number" value="${it.ptsFull}" oninput="challengeDraft.items[${i}].ptsFull=this.value"></div>
-      <div class="points-edit-row"><label>90%+</label><input type="number" value="${it.ptsNinety}" oninput="challengeDraft.items[${i}].ptsNinety=this.value"></div>
-      <div class="points-edit-row"><label>70%+</label><input type="number" value="${it.ptsSeventy}" oninput="challengeDraft.items[${i}].ptsSeventy=this.value"></div>
-      <div class="points-edit-row"><label>Below 70%</label><input type="number" value="${it.ptsBelow}" oninput="challengeDraft.items[${i}].ptsBelow=this.value"></div>
+      ${(() => { const L = it.category === 'nutrition' ? challengeNutritionLabels(it) : { full:'Hit it (100%)', ninety:'90%+', seventy:'70%+', below:'Below 70%' };
+        return `<div class="points-edit-row"><label>${L.full}</label><input type="number" value="${it.ptsFull}" oninput="challengeDraft.items[${i}].ptsFull=this.value"></div>
+      <div class="points-edit-row"><label>${L.ninety}</label><input type="number" value="${it.ptsNinety}" oninput="challengeDraft.items[${i}].ptsNinety=this.value"></div>
+      <div class="points-edit-row"><label>${L.seventy}</label><input type="number" value="${it.ptsSeventy}" oninput="challengeDraft.items[${i}].ptsSeventy=this.value"></div>
+      <div class="points-edit-row"><label>${L.below}</label><input type="number" value="${it.ptsBelow}" oninput="challengeDraft.items[${i}].ptsBelow=this.value"></div>`; })()}
     </div>
   `;
 }
@@ -6351,10 +6528,11 @@ function challengeItemEditFormHtml(item){
     <div class="points-edit-row"><label>Clean day</label><input type="number" id="edit-item-full" value="${item.ptsFull}"></div>
     <div class="points-edit-row"><label>Slip</label><input type="number" id="edit-item-below" value="${item.ptsBelow}"></div>
   ` : `
-    <div class="points-edit-row"><label>Hit it (100%)</label><input type="number" id="edit-item-full" value="${item.ptsFull}"></div>
-    <div class="points-edit-row"><label>90%+</label><input type="number" id="edit-item-ninety" value="${item.ptsNinety}"></div>
-    <div class="points-edit-row"><label>70%+</label><input type="number" id="edit-item-seventy" value="${item.ptsSeventy}"></div>
-    <div class="points-edit-row"><label>Below 70%</label><input type="number" id="edit-item-below" value="${item.ptsBelow}"></div>
+    ${(() => { const L = item.category === 'nutrition' ? challengeNutritionLabels(item) : { full:'Hit it (100%)', ninety:'90%+', seventy:'70%+', below:'Below 70%' };
+      return `<div class="points-edit-row"><label>${L.full}</label><input type="number" id="edit-item-full" value="${item.ptsFull}"></div>
+    <div class="points-edit-row"><label>${L.ninety}</label><input type="number" id="edit-item-ninety" value="${item.ptsNinety}"></div>
+    <div class="points-edit-row"><label>${L.seventy}</label><input type="number" id="edit-item-seventy" value="${item.ptsSeventy}"></div>
+    <div class="points-edit-row"><label>${L.below}</label><input type="number" id="edit-item-below" value="${item.ptsBelow}"></div>`; })()}
   `;
   return `
     <div class="points-edit-card" style="border:1.5px solid var(--line);">
