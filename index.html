@@ -1429,6 +1429,10 @@
 // ---------------------------------------------------------------------
 let goals = []; // populated by loadGoalsFromSupabase() once signed in
 let draft = null; // in-progress goal being created
+let challengeMode = false;      // true while the Add Goal screens are being used to build a challenge item
+let challengeLinks = [];        // my goal <-> challenge item links: { itemId, goalMetricId, status }
+let challengeReconcileBusy = false, challengeReconcileTimer = null, challengeLinkBusy = false;
+let pendingHiddenLinks = [];
 let notifications = loadNotifications();
 let currentUserName = localStorage.getItem('amigoal_user_name_demo') || '';
 
@@ -1674,6 +1678,7 @@ async function loadGoalsFromSupabase(){
   }
   const ext = loadExtensions();
   goals = data.map(row => dbGoalToClient(row, ext[row.id]));
+  if(myChallenges.length) autoLinkChallengeItems();
 }
 
 // ---------------------------------------------------------------------
@@ -1770,11 +1775,11 @@ let pendingAcceptChallengeToken = new URLSearchParams(window.location.search).ge
 let currentChallengeId = null;
 let challengeDraft = null;
 
-async function loadChallenges(){
+async function loadChallenges(opts){
   if(!currentUser){ myChallenges = []; return; }
   const { data, error } = await sbClient
     .from('challenges')
-    .select('*, challenge_items(*), challenge_participants(user_id, joined_at, active, users(display_name)), challenge_logs(user_id, challenge_item_id, log_date, value, slipped), challenge_invites(id, first_name, last_name, status, contact_type)')
+    .select('*, challenge_items(*), challenge_participants(user_id, joined_at, active, users(display_name)), challenge_logs(id, user_id, challenge_item_id, log_date, value, slipped, source, details, mirrored, source_ref), challenge_invites(id, first_name, last_name, status, contact_type)')
     .order('created_at', { ascending: false });
   if(error){
     showToast("Couldn't load challenges — " + error.message);
@@ -1782,6 +1787,8 @@ async function loadChallenges(){
     return;
   }
   myChallenges = data.map(dbChallengeToClient);
+  await loadChallengeLinks();
+  if(!(opts && opts.noLink)) await autoLinkChallengeItems();
 }
 function dbChallengeToClient(row){
   const participants = (row.challenge_participants || [])
@@ -1797,12 +1804,10 @@ function dbChallengeToClient(row){
     periodLabel: dbPeriodToClient(it.period_type),
     customDays: it.custom_period_days,
     stepsMode: it.steps_mode,
-    ptsFull: it.pts_full,
-    ptsNinety: it.pts_ninety,
-    ptsSeventy: it.pts_seventy,
-    ptsBelow: it.pts_below
+    workoutTypes: Array.isArray(it.workout_types) ? it.workout_types : []
   }));
-  const logs = (row.challenge_logs || []).map(l => ({ userId: l.user_id, itemId: l.challenge_item_id, date: l.log_date, value: l.value, slipped: l.slipped }));
+  const logs = (row.challenge_logs || []).map(l => ({ id: l.id, userId: l.user_id, itemId: l.challenge_item_id, date: l.log_date, value: l.value, slipped: l.slipped,
+    source: l.source || 'manual', details: l.details || null, mirrored: !!l.mirrored, sourceRef: l.source_ref || null }));
   const invites = (row.challenge_invites || []).map(i => ({ id: i.id, firstName: i.first_name, lastName: i.last_name, status: i.status, contactType: i.contact_type }));
   return {
     id: row.id,
@@ -2879,6 +2884,7 @@ function goHome(){ draft = null; showHiddenGoals = false; render('dashboard'); }
 
 let lastRenderedView = null;
 function render(view, payload){
+  if(challengeMode && !['category','category-group','nutrition-ask','nutrition-form','nutrition-results','water-ask','water-calc','water-form','steps-form','custom-form','withhold-form','body-form'].includes(view)) challengeMode = false;
   currentView = view;
   const app = document.getElementById('app');
   if(view === 'dashboard') app.innerHTML = viewDashboard();
@@ -2899,12 +2905,7 @@ function render(view, payload){
   else if(view === 'supporting') app.innerHTML = viewSupporting();
   else if(view === 'challenges') app.innerHTML = viewChallenges();
   else if(view === 'challenge-new-name') app.innerHTML = viewChallengeNewName();
-  else if(view === 'challenge-new-type') app.innerHTML = viewChallengeNewType();
-  else if(view === 'challenge-new-nutrition') app.innerHTML = viewChallengeNewNutrition();
-  else if(view === 'challenge-new-steps') app.innerHTML = viewChallengeNewSteps();
-  else if(view === 'challenge-new-custom') app.innerHTML = viewChallengeNewCustom();
-  else if(view === 'challenge-new-withhold') app.innerHTML = viewChallengeNewWithhold();
-  else if(view === 'challenge-new-points') app.innerHTML = viewChallengeNewPoints();
+  else if(view === 'challenge-new-review') app.innerHTML = viewChallengeNewReview();
   else if(view === 'challenge-new-invite') app.innerHTML = viewChallengeNewInvite();
   else if(view === 'challenge-detail') app.innerHTML = viewChallengeDetail();
   else if(view === 'challenge-manage') app.innerHTML = viewChallengeManage();
@@ -2912,6 +2913,7 @@ function render(view, payload){
   animateCountUps();
   if(view !== lastRenderedView) window.scrollTo(0,0);
   lastRenderedView = view;
+  scheduleChallengeReconcile();
 }
 function animateCountUps(){
   document.querySelectorAll('.count-up').forEach(el => {
@@ -4018,13 +4020,13 @@ function startNewGoal(){
 // STEP: CATEGORY PICKER
 // ---------------------------------------------------------------------
 function viewCategory(){
-  const isFirstGoal = goals.length === 0;
+  const isFirstGoal = !challengeMode && goals.length === 0;
   return `
     <div class="wizard-head">
-      <div class="back-btn" onclick="goHome()">${chevron()}</div>
+      <div class="back-btn" onclick="${challengeMode ? 'challengeBackFromPicker()' : 'goHome()'}">${chevron()}</div>
       <div>
-        <div class="step-title">What kind of goal?</div>
-        <div class="step-sub">${isFirstGoal ? "Let's build your first one together — pick whichever's actually on your mind." : 'You can set up as many goals as you want, one at a time.'}</div>
+        <div class="step-title">${challengeMode ? 'What should people compete on?' : 'What kind of goal?'}</div>
+        <div class="step-sub">${challengeMode ? 'The same choices as a personal goal. Everyone in the challenge gets the same target.' : isFirstGoal ? "Let's build your first one together — pick whichever's actually on your mind." : 'You can set up as many goals as you want, one at a time.'}</div>
       </div>
     </div>
     ${isFirstGoal ? `
@@ -4477,7 +4479,7 @@ function viewNutritionResults(){
     </div>
     `}
 
-    ${tipCardHtml('motivation', "Each target below has its own \"Motivation mode\" toggle — turn it on to invite an Accountability Buddy for just that one, like water or protein. They'll only hear from us if you fall behind. Totally optional.")}
+    ${challengeMode ? '' : tipCardHtml('motivation', "Each target below has its own \"Motivation mode\" toggle — turn it on to invite an Accountability Buddy for just that one, like water or protein. They'll only hear from us if you fall behind. Totally optional.")}
     ${draft.metrics.map((m, i) => m.key === 'water' ? '' : metricCardHtml(m, i)).join('')}
 
     <div class="btn-row">
@@ -4506,7 +4508,7 @@ function metricCardHtml(m, i){
         </label>
       </div>
 
-      ${m.enabled ? `
+      ${(m.enabled && !challengeMode) ? `
         <div class="motivation-row">
           <div class="mtext"><strong>Motivation mode</strong> — get nudged if you fall behind, and let an accountability buddy know if it sticks.</div>
           <label class="switch ${(i===0 && !seenTip('motivation')) ? 'tour-highlight' : ''}">
@@ -4650,6 +4652,7 @@ function nutritionProfilePayload(goalId){
 // metric rows are later phases); this will need to become a real
 // upsert-by-metric_type once those foreign keys exist.
 async function saveGoalAndFinish(titleOverride){
+  if(challengeMode) return addChallengeItemsFromDraft(titleOverride || draft.title || 'Item');
   const title = titleOverride || draft.title || 'New goal';
   const category = draft.category;
 
@@ -4828,6 +4831,7 @@ function wizardBack(fallbackView){
   else render(fallbackView);
 }
 function saveGoalBtnLabel(){
+  if(challengeMode) return 'Add to challenge';
   return (draft && draft.editingGoalId) ? 'Save changes' : 'Save this goal';
 }
 
@@ -5056,14 +5060,22 @@ function viewBodyForm(){
             <button class="pill ${nutritionUnits!=='us'?'active':''}" onclick="setBodyUnits('metric')">kg</button>
           </div>
         </div>` : ''}
+      ${challengeMode ? `
+      <div class="field">
+        <label>How often should people log a reading?</label>
+        <div class="pill-group">
+          ${[['day','Daily'],['week','Weekly'],['month','Monthly']].map(o => `<button class="pill ${(draft.bodyFreq||'week')===o[0]?'active':''}" onclick="draft.bodyFreq='${o[0]}'; render('body-form')">${o[1]}</button>`).join('')}
+        </div>
+        <div class="hint">A period with a reading logged scores points. Everyone works toward the same target.</div>
+      </div>` : `
       <div class="field">
         <label>Where are you now?${u ? ' (' + u + ')' : ''}</label>
         <input type="number" step="any" placeholder="Current ${b.label.toLowerCase()}" value="${draft.bodyStart || ''}" oninput="draft.bodyStart=this.value">
-      </div>
+      </div>`}
       <div class="field">
         <label>Your target${u ? ' (' + u + ')' : ''}</label>
         <input type="number" step="any" placeholder="Target ${b.label.toLowerCase()}" value="${draft.bodyTarget || ''}" oninput="draft.bodyTarget=this.value">
-        <div class="hint">We'll track every reading you log and chart your progress from here to your target.</div>
+        <div class="hint">${challengeMode ? 'Everyone in the challenge works toward this number.' : "We'll track every reading you log and chart your progress from here to your target."}</div>
       </div>
       ${motivationBlockHtml(0)}
       <div class="btn-row">
@@ -5084,6 +5096,12 @@ function setBodyUnits(u){
 function saveBodyGoal(){
   const key = draft.measure || 'weight';
   const start = bodyFromInput(key, draft.bodyStart), target = bodyFromInput(key, draft.bodyTarget);
+  if(challengeMode){
+    if(target === null || !(target > 0)){ showToast('Enter the target'); return; }
+    draft.metrics[0].startValue = null; draft.metrics[0].value = target; draft.metrics[0].periodLabel = draft.bodyFreq || 'week';
+    saveGoalAndFinish(BODY_MEASURES[key].title);
+    return;
+  }
   if(start === null || target === null || !(start > 0) || !(target > 0)){ showToast('Enter where you are now and your target'); return; }
   draft.metrics[0].startValue = start;
   draft.metrics[0].value = target;
@@ -5387,6 +5405,7 @@ function finishWithholdGoal(){
 // Shared motivation-mode + AB block for steps/custom (single-metric goals)
 // ---------------------------------------------------------------------
 function motivationBlockHtml(i){
+  if(challengeMode) return '';
   const m = draft.metrics[i];
   return `
     ${tipCardHtml('motivation', "Turn on \"Motivation mode\" below to invite an Accountability Buddy — they'll only hear from us if you start falling behind. Totally optional.")}
@@ -6508,90 +6527,657 @@ function profileWeightHistorySectionHtml(ng){
 // =======================================================================
 const NUTRITION_METRIC_UNIT = { calories:'kcal', protein:'g', fat:'g', carbs:'g', water:'fl oz' };
 
-// ---- points engine (pure — no DOM) ----
-// Tiers are per-item now (item.ptsFull/ptsNinety/ptsSeventy/ptsBelow),
-// editable by the creator — no more single hardcoded 10/7/3/0 for
-// everyone. Defaults match that same scale until edited.
-function challengeTierPointsForItem(item, pct){
-  if(pct >= 1) return item.ptsFull;
-  if(pct >= 0.9) return item.ptsNinety;
-  if(pct >= 0.7) return item.ptsSeventy;
-  return item.ptsBelow;
-}
+// ---- points engine: see CHALLENGE SCORING v2 below ----
 function challengeItemUserLogs(ch, item, userId){
   return ch.logs.filter(l => l.userId === userId && l.itemId === item.id);
-}
-function getChallengeItemPeriodWindow(ch, item, refDateStr){
-  return getPeriodWindow({ createdAt: parseDateKey(ch.startDate).getTime() }, { periodLabel: item.periodLabel, customDays: item.customDays }, refDateStr);
 }
 // Nutrition items score against the same accomplished RANGE personal goals
 // use: inside the range = full points; just outside (within 10% of target)
 // = tier 2; within 30% = tier 3; further = the "below" tier. Today only
 // scores once it's actually in range — the partial tiers apply when the day
 // is finished, so a half-eaten day doesn't flash a misleading score.
-function challengeNutritionTierPoints(item, val, target, isToday){
-  if(!(target > 0)) return item.ptsBelow;
-  const range = nutritionAccomplishedRange(item.metricKey, target);
-  if(val >= range.lower && val <= range.upper) return item.ptsFull;
-  if(isToday) return 0;
-  const outside = (val < range.lower ? range.lower - val : val - range.upper) / target;
-  if(outside <= 0.10) return item.ptsNinety;
-  if(outside <= 0.30) return item.ptsSeventy;
-  return item.ptsBelow;
+
+// =======================================================================
+// CHALLENGE SCORING v2
+//   Full scale (steps/activity/sleep/workouts/custom/abstain/body):
+//     2 pts for completing it, +1 if the number came straight from Apple
+//     Health, +1 for a streak (3+ days in a row for daily items; hitting the
+//     period's target for "N times a week/month" items).
+//   Light scale (nutrition macros, sugar limit, water): 1 pt for a day in
+//     range, +1 once you're 3+ days in a row. No Apple Health point.
+//   A running total ("50 miles a week") is split into a daily share and
+//     scored as a daily item.
+// =======================================================================
+const CH_LOOKBACK_DAYS = 14;   // history before the start date that still feeds a streak
+function chNum(v){ const n = parseFloat(v); return isNaN(n) ? 0 : n; }
+function daysBetweenKeys(a, b){ return Math.round((parseDateKey(b) - parseDateKey(a)) / 86400000); }
+function challengeIsLight(item){ return item.category === 'nutrition' || item.category === 'water'; }
+function challengeItemKind(item){
+  if(item.category === 'withhold') return 'withhold';
+  if(item.category === 'nutrition' || item.category === 'water' || item.category === 'steps') return 'daily';
+  if(item.category === 'body') return 'count';
+  return item.periodLabel === 'day' ? 'daily' : 'count';   // workouts + custom
 }
-function challengeNutritionLabels(item){
-  const t = NUTRITION_TOLERANCE[item.metricKey] || { belowPct:0, abovePct:0 };
-  const lo = Math.round((1 - t.belowPct) * 100), hi = Math.round((1 + t.abovePct) * 100);
-  return { full: `In range (${lo}%–${hi}%)`, ninety: 'Within 10% outside range', seventy: 'Within 30% outside range', below: 'Further out' };
+function challengeCountTarget(item){
+  if(item.category === 'body') return 1;
+  return Math.max(1, Math.round(chNum(item.targetValue)) || 1);
 }
-function challengeItemDailyPoints(item, logs, dateStr){
-  if(item.category === 'nutrition'){
-    const v = logs.filter(l => l.date === dateStr).reduce((sum,l) => sum + (parseFloat(l.value)||0), 0);
-    return challengeNutritionTierPoints(item, v, parseFloat(item.targetValue) || 0, dateStr === todayKey());
-  }
+function getChallengeItemPeriodWindow(ch, item, refDateStr){
+  return getPeriodWindow({ createdAt: parseDateKey(ch.startDate).getTime() }, { periodLabel: item.periodLabel, customDays: item.customDays }, refDateStr);
+}
+function challengeDailyShareDecimals(item){ return (item.metricKey === 'steps' || item.metricKey === 'exercise_minutes' || item.metricKey === 'mindfulness') ? 0 : 1; }
+function challengeIsRunningTotal(item){ return item.category === 'steps' && item.stepsMode === 'cumulative' && item.periodLabel !== 'day'; }
+// What someone has to log on a given day. For a running total that's the
+// target split evenly across the days of that period, rounded UP so the
+// number shown is always enough.
+function challengeDailyTarget(ch, item, dateStr){
+  const t = chNum(item.targetValue);
+  if(!challengeIsRunningTotal(item)) return t;
+  const win = getChallengeItemPeriodWindow(ch, item, dateStr);
+  const n = Math.max(1, daysBetweenKeys(win.start, win.end) + 1);
+  const f = Math.pow(10, challengeDailyShareDecimals(item));
+  return Math.ceil((t / n) * f - 1e-9) / f;
+}
+function challengeUserStart(ch, userId){
+  const pt = ch.participants.find(x => x.userId === userId);
+  if(!pt || !pt.joinedAt) return ch.startDate;
+  const j = dateKey(new Date(pt.joinedAt));
+  return j > ch.startDate ? j : ch.startDate;
+}
+function chRowsByDate(rows){ const m = {}; rows.forEach(r => { (m[r.date] = m[r.date] || []).push(r); }); return m; }
+// Apple Health wins over typed numbers for the same day.
+function chDayRows(rows){ const h = rows.filter(r => r.source === 'health'); return h.length ? h : rows; }
+function challengeDayComplete(ch, item, rows, date, userStart){
   if(item.category === 'withhold'){
-    const slipped = logs.some(l => l.date === dateStr && l.slipped);
-    return slipped ? item.ptsBelow : item.ptsFull;
+    if(rows.some(r => r.slipped)) return false;
+    if(date >= userStart) return true;
+    return rows.some(r => r.details && r.details.clean);   // earlier days only count if the linked goal was running
   }
-  const val = logs.filter(l => l.date === dateStr).reduce((s,l) => s + (parseFloat(l.value)||0), 0);
-  const pct = item.targetValue > 0 ? val / item.targetValue : 0;
-  return challengeTierPointsForItem(item, pct);
+  const use = chDayRows(rows).filter(r => !r.slipped);
+  if(!use.length) return false;
+  if(item.category === 'nutrition' || item.category === 'water'){
+    const v = use.reduce((sum, r) => sum + chNum(r.value), 0);
+    return isNutritionMetricAccomplished(item.metricKey, v, chNum(item.targetValue));
+  }
+  if(item.category === 'steps'){
+    const v = use.reduce((sum, r) => sum + chNum(r.value), 0);
+    const t = challengeDailyTarget(ch, item, date);
+    return t > 0 && v + 1e-9 >= t;
+  }
+  return use.length >= challengeCountTarget(item);   // workouts / custom done on a daily basis
 }
-function challengeItemPointsForUser(ch, item, userId){
-  const logs = challengeItemUserLogs(ch, item, userId);
+// Points for one person on one item, with the pieces broken out.
+function challengeItemBreakdown(ch, item, userId){
+  const out = { points:0, basePts:0, healthPts:0, streakPts:0, completions:0 };
+  const rows = challengeItemUserLogs(ch, item, userId);
   const today = todayKey();
   const endKey = ch.endDate < today ? ch.endDate : today;
-  if(endKey < ch.startDate) return 0;
-  const isDaily = item.category === 'withhold' || item.category === 'nutrition' || (item.category === 'steps' && item.stepsMode === 'daily');
-  if(isDaily){
-    let total = 0;
-    let cursor = parseDateKey(ch.startDate);
-    while(dateKey(cursor) <= endKey){
-      total += challengeItemDailyPoints(item, logs, dateKey(cursor));
+  const userStart = challengeUserStart(ch, userId);
+  if(endKey < userStart) return out;
+  const kind = challengeItemKind(item);
+  const light = challengeIsLight(item);
+  if(kind === 'daily' || kind === 'withhold'){
+    const byDate = chRowsByDate(rows);
+    let run = 0;
+    let cursor = addDays(parseDateKey(userStart), -CH_LOOKBACK_DAYS);
+    const endD = parseDateKey(endKey);
+    while(cursor <= endD){
+      const d = dateKey(cursor);
+      const dr = byDate[d] || [];
+      const complete = challengeDayComplete(ch, item, dr, d, userStart);
+      run = complete ? run + 1 : 0;
+      if(complete && d >= userStart){
+        out.basePts += light ? 1 : 2;
+        if(!light && kind !== 'withhold' && dr.some(r => r.source === 'health')) out.healthPts += 1;
+        if(run >= 3) out.streakPts += 1;
+        out.completions += 1;
+      }
       cursor = addDays(cursor, 1);
     }
-    return total;
+  } else {
+    const target = challengeCountTarget(item);
+    const occ = rows.filter(r => !r.slipped && r.date >= userStart && r.date <= endKey)
+      .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    let cursor = parseDateKey(ch.startDate);
+    for(let i = 0; i < 500; i++){
+      const win = getChallengeItemPeriodWindow(ch, item, dateKey(cursor));
+      const end = win.end > endKey ? endKey : win.end;
+      const inWin = occ.filter(r => r.date >= win.start && r.date <= end);
+      inWin.slice(0, target).forEach(r => { out.basePts += 2; if(r.source === 'health') out.healthPts += 1; out.completions += 1; });
+      if(inWin.length >= target) out.streakPts += 1;
+      if(win.end >= endKey) break;
+      cursor = addDays(parseDateKey(win.end), 1);
+    }
   }
-  // period-based: steps (cumulative) or custom — bounded to 500 periods,
-  // same convention as periodTargetStreak.
-  let total = 0;
-  let cursor = parseDateKey(ch.startDate);
+  out.points = out.basePts + out.healthPts + out.streakPts;
+  return out;
+}
+function challengeItemPointsForUser(ch, item, userId){ return challengeItemBreakdown(ch, item, userId).points; }
+// Most an item can pay over the whole challenge (with / without Apple Health).
+function challengeItemMaxPoints(ch, item, withHealth){
+  const days = daysBetweenKeys(ch.startDate, ch.endDate) + 1;
+  const kind = challengeItemKind(item);
+  if(kind === 'withhold') return days * 3;
+  if(kind === 'daily') return challengeIsLight(item) ? days * 2 : days * (withHealth ? 4 : 3);
+  const t = challengeCountTarget(item);
+  let total = 0, cursor = parseDateKey(ch.startDate);
   for(let i = 0; i < 500; i++){
     const win = getChallengeItemPeriodWindow(ch, item, dateKey(cursor));
-    const cappedEnd = win.end > endKey ? endKey : win.end;
-    let achieved;
-    if(item.category === 'custom'){
-      achieved = new Set(logs.filter(l => l.date >= win.start && l.date <= cappedEnd).map(l => l.date)).size;
-    } else {
-      achieved = logs.filter(l => l.date >= win.start && l.date <= cappedEnd).reduce((s,l) => s + (parseFloat(l.value)||0), 0);
-    }
-    const pct = item.targetValue > 0 ? achieved / item.targetValue : 0;
-    total += challengeTierPointsForItem(item, pct);
-    if(win.end >= endKey) break;
+    total += t * (withHealth ? 3 : 2) + 1;
+    if(win.end >= ch.endDate) break;
     cursor = addDays(parseDateKey(win.end), 1);
   }
   return total;
 }
+function itemEmoji(item){
+  if(item.category === 'nutrition') return metricStyle(item.metricKey).emoji;
+  if(item.category === 'water') return '💧';
+  if(item.category === 'steps') return (AMOUNT_MEASURES[item.metricKey] || AMOUNT_MEASURES.steps).emoji;
+  if(item.category === 'body') return (BODY_MEASURES[item.metricKey] || { emoji:'⚖️' }).emoji;
+  if(item.metricKey === 'workout') return '🏋️';
+  return { custom:'✅', withhold:'🚫' }[item.category] || '🎯';
+}
+function chFmt(n){ return Number(n).toLocaleString(undefined, { maximumFractionDigits: 1 }); }
+function challengeItemTargetLabel(item){
+  const per = periodNounFor(item.periodLabel);
+  const types = (item.workoutTypes && item.workoutTypes.length) ? ` (${workoutTypesSummary(item.workoutTypes)})` : '';
+  if(item.category === 'withhold') return `${item.label} — no slipping`;
+  if(item.metricKey === 'workout'){ const n = challengeCountTarget(item); return `${item.label}: ${n} workout${n===1?'':'s'} / ${per}${types}`; }
+  if(item.category === 'custom') return `${item.label}: ${challengeCountTarget(item)}x / ${per}`;
+  if(item.category === 'steps'){
+    const u = item.unit ? ' ' + item.unit : '';
+    if(challengeIsRunningTotal(item)) return `${item.label}: ${chFmt(item.targetValue)}${u} per ${per}${types}`;
+    return `${item.label}: ${chFmt(item.targetValue)}${u} / day${types}`;
+  }
+  if(item.category === 'body'){
+    const b = BODY_MEASURES[item.metricKey];
+    return `${b.label}: target ${bodyToDisplay(item.metricKey, item.targetValue)}${bodyUnitLabel(item.metricKey) ? ' ' + bodyUnitLabel(item.metricKey) : ''} · log a reading each ${per}`;
+  }
+  return `${item.label}: ${chFmt(item.targetValue)}${item.unit ? ' ' + item.unit : ''} / day`;
+}
+function challengeItemScoringLine(ch, item){
+  const kind = challengeItemKind(item);
+  if(challengeIsLight(item)) return '1 pt for each day in range, +1 once you\'re 3+ days in a row';
+  if(kind === 'withhold') return '2 pts for each clean day, +1 on a 3-day streak';
+  if(kind === 'daily'){
+    const share = challengeIsRunningTotal(item) ? ` Needs about ${chFmt(challengeDailyTarget(ch, item, ch.startDate))} ${item.unit || ''} a day.` : '';
+    return '2 pts for each day you hit it, +1 from Apple Health, +1 on a 3-day streak.' + share;
+  }
+  const noun = item.category === 'body' ? 'reading' : item.metricKey === 'workout' ? 'workout' : 'check-in';
+  const t = challengeCountTarget(item);
+  return `2 pts for each ${noun}${t > 1 ? ' (up to ' + t + ')' : ''}, +1 each from Apple Health, +1 for hitting the ${periodNounFor(item.periodLabel)}'s target`;
+}
+
+// ---- find things -----------------------------------------------------
+function findChallengeItem(itemId){
+  for(const ch of myChallenges){ const it = ch.items.find(x => x.id === itemId); if(it) return it; }
+  return null;
+}
+function challengeOfItem(itemId){ return myChallenges.find(c => c.items.some(x => x.id === itemId)) || null; }
+function findGoalMetric(goalMetricId){
+  for(const g of goals){ const m = (g.metrics || []).find(x => x.id === goalMetricId); if(m) return { goal:g, metric:m }; }
+  return null;
+}
+function challengeLinkFor(itemId){ return challengeLinks.find(l => l.itemId === itemId && l.status === 'linked') || null; }
+
+// =======================================================================
+// CHALLENGE BUILDER — the Add Goal screens, reused. challengeMode makes the
+// goal forms hand their result to the challenge instead of saving a goal.
+// =======================================================================
+function beginChallengeItem(){
+  challengeMode = true;
+  draft = { category:null, metrics:[] };
+  render('category');
+}
+function challengeBackFromPicker(){
+  if(challengeDraft && challengeDraft.items.length){ draft = null; challengeMode = false; render('challenge-new-review'); openAddAnotherModal(); return; }
+  draft = null; challengeMode = false; render('challenge-new-name');
+}
+function openAddAnotherModal(){
+  openModal(`
+    <div class="modal-title">Want to add another item?</div>
+    <div class="modal-desc">You can mix any goal types in one challenge — each item scores on its own.</div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal(); render('challenge-new-review');">No, I'm done</button>
+      <button class="btn btn-primary" onclick="closeModal(); beginChallengeItem();">Yes, add another</button>
+    </div>
+  `);
+}
+function addChallengeItemsFromDraft(title){
+  const cat = draft.category;
+  const base = { category:cat, periodLabel:'day', customDays:null, stepsMode:null, workoutTypes:[], unit:'' };
+  const items = [];
+  if(cat === 'nutrition'){
+    draft.metrics.filter(m => m.enabled && m.key !== 'water').forEach(m =>
+      items.push(Object.assign({}, base, { metricKey:m.key, label:METRIC_FIXED_LABEL[m.key], targetValue:m.value, unit:m.unit })));
+  } else if(cat === 'water'){
+    const m = draft.metrics[0];
+    items.push(Object.assign({}, base, { metricKey:'water', label:'Water', targetValue:m.value, unit:'fl oz' }));
+  } else if(cat === 'steps'){
+    const m = draft.metrics[0];
+    const types = (m.key === 'exercise_minutes' && m.workoutTypes) ? m.workoutTypes.slice() : [];
+    items.push(Object.assign({}, base, { metricKey:m.key, label: types.length ? title : AMOUNT_MEASURES[m.key].label, targetValue:m.value, unit:m.unit,
+      periodLabel:m.periodLabel || 'day', customDays:m.customDays || null, stepsMode:m.stepsMode || 'daily', workoutTypes:types }));
+  } else if(cat === 'custom'){
+    const m = draft.metrics[0];
+    const workout = m.key === 'workout';
+    items.push(Object.assign({}, base, { metricKey: workout ? 'workout' : 'custom', label:title, targetValue:m.value,
+      periodLabel:m.periodLabel || 'week', customDays:m.customDays || null, workoutTypes: workout ? (m.workoutTypes || []).slice() : [] }));
+  } else if(cat === 'withhold'){
+    items.push(Object.assign({}, base, { metricKey:'withhold', label:title, targetValue:null }));
+  } else if(cat === 'body'){
+    const m = draft.metrics[0];
+    items.push(Object.assign({}, base, { metricKey:m.key, label:BODY_MEASURES[m.key].label, targetValue:m.value, unit:BODY_MEASURES[m.key].unit,
+      periodLabel: draft.bodyFreq || 'week', customDays:null }));
+  }
+  if(!items.length){ showToast('Nothing to add yet'); return; }
+  const sig = it => [it.category, it.metricKey, String(it.label).trim().toLowerCase(), it.targetValue, it.periodLabel, it.customDays, it.stepsMode, (it.workoutTypes || []).slice().sort().join(',')].join('|');
+  const have = new Set(challengeDraft.items.map(sig));
+  const fresh = items.filter(it => !have.has(sig(it)));
+  if(!fresh.length){ showToast('That item is already in this challenge'); return; }
+  fresh.forEach(it => challengeDraft.items.push(it));
+  draft = null; challengeMode = false;
+  render('challenge-new-review');
+  openAddAnotherModal();
+}
+function removeDraftChallengeItem(i){ challengeDraft.items.splice(i, 1); render('challenge-new-review'); }
+
+function challengeHowPointsWorkHtml(collapsed){
+  return `
+    <${collapsed ? 'details' : 'div'} class="card" style="font-size:13.5px; line-height:1.55;">
+      <${collapsed ? 'summary' : 'div'} style="font-weight:700; color:var(--navy); margin-bottom:6px; cursor:pointer;">How points work</${collapsed ? 'summary' : 'div'}>
+      <div><b>Most items</b> — 2 pts for completing it, +1 if the number came straight from Apple Health, +1 for a streak. A daily item's streak point starts on day 3 in a row. An item like "3 workouts a week" pays 2 pts per workout (up to the target, +1 each from Apple Health) and +1 when you hit the week's target.</div>
+      <div style="margin-top:6px;"><b>Totals</b> like "50 miles a week" are split into a daily share (50 ÷ 7 ≈ 7.2 a day) and scored as a daily item.</div>
+      <div style="margin-top:6px;"><b>Nutrition and water</b> — 1 pt for each day in range, +1 once you're 3+ days in a row. No Apple Health point, so they never outweigh the rest.</div>
+      <div style="margin-top:6px;"><b>Already doing it?</b> If you have a goal that's identical to an item, they share one record — log it in either place — and your streak carries over.</div>
+    </${collapsed ? 'details' : 'div'}>`;
+}
+function viewChallengeNewReview(){
+  const cd = challengeDraft;
+  const ch = { startDate: cd.startDate, endDate: cd.endDate, participants: [], logs: [] };
+  if(!cd.items.length){
+    return `<div class="empty-state" style="text-align:center;"><p>Add at least one item to compete on.</p><button class="btn btn-primary" onclick="beginChallengeItem()">Add an item</button></div>`;
+  }
+  return `
+    <div class="wizard-head">
+      <div class="back-btn" onclick="openAddAnotherModal()">${chevron()}</div>
+      <div>
+        <div class="step-title">Review the items</div>
+        <div class="step-sub">Points are fixed — every item scores the same way for everyone.</div>
+      </div>
+    </div>
+    ${cd.items.map((it, i) => `
+      <div class="points-edit-card" style="border-left:3px solid ${CATEGORY_ACCENT_HEX[it.category] || 'var(--navy)'};">
+        <div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
+          <div class="points-edit-title">${itemEmoji(it)} ${challengeItemTargetLabel(it)}</div>
+          <button class="btn-text" style="font-size:12px; color:var(--danger);" onclick="removeDraftChallengeItem(${i})">Remove</button>
+        </div>
+        <div class="hint" style="margin:4px 0;">${challengeItemScoringLine(ch, it)}</div>
+        <div class="hint" style="margin:2px 0 0;"><b>Up to ${challengeItemMaxPoints(ch, it, true)} pts</b> over the challenge (${challengeItemMaxPoints(ch, it, false)} without Apple Health)</div>
+      </div>`).join('')}
+    ${challengeHowPointsWorkHtml()}
+    <div class="btn-row">
+      <button class="btn btn-ghost btn-block" onclick="beginChallengeItem()">+ Add another item</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-block" onclick="render('challenge-new-invite')">Next →</button>
+    </div>
+  `;
+}
+
+// =======================================================================
+// LOGGING INSIDE A CHALLENGE
+// =======================================================================
+function challengeAllowedTypeOptions(item){
+  const allowed = item.workoutTypes || [];
+  const list = allowed.length ? allowed.map(id => [id, workoutTypeLabel(id)]) : APPLE_WORKOUT_TYPES.slice().sort((a, b) => a[1].localeCompare(b[1]));
+  return list.map(t => `<option value="${t[0]}">${t[1]}</option>`).join('');
+}
+function challengeItemLogBoxHtml(ch, item){
+  const myPts = challengeItemPointsForUser(ch, item, currentUser.id);
+  const today = todayKey();
+  const myRows = challengeItemUserLogs(ch, item, currentUser.id);
+  const todayRows = myRows.filter(l => l.date === today);
+  const link = challengeLinkFor(item.id);
+  const found = link ? findGoalMetric(link.goalMetricId) : null;
+  const id = item.id, chId = ch.id;
+  const head = `<h4>${itemEmoji(item)} ${challengeItemTargetLabel(item)} <span style="float:right; color:var(--green-dark, #4c8f27); font-weight:700;">${myPts} pts</span></h4>
+    <div class="hint" style="margin:0 0 8px;">${challengeItemScoringLine(ch, item)}</div>
+    ${found ? `<div class="hint" style="margin:0 0 8px;">🔗 Linked to your goal “${found.goal.title}” — logging here updates it too.</div>` : ''}`;
+  let body = '';
+  const go = (k) => `logChallengeItem(${jsAttr(chId)}, ${jsAttr(id)}, '${k}')`;
+  if(item.category === 'withhold'){
+    const slipped = todayRows.some(l => l.slipped);
+    body = slipped ? `<div class="meta">You logged a slip today. Tomorrow's a fresh start.</div>`
+      : `<div class="meta" style="margin-bottom:10px;">Clean so far today.</div><button class="btn btn-ghost" onclick="${go('slip')}">Log a slip today</button>`;
+  } else if(item.metricKey === 'workout'){
+    body = `
+      <div class="manual-entry-grid">
+        <div class="me-field"><label>TYPE</label><select id="ch-type-${id}" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-size:14px;">${challengeAllowedTypeOptions(item)}</select></div>
+        <div class="me-field"><label>MINUTES</label><input type="number" min="0" id="ch-min-${id}" placeholder="30"></div>
+        <div class="me-field"><label>CALORIES (optional)</label><input type="number" min="0" id="ch-cal-${id}" placeholder="250"></div>
+      </div>
+      <button class="btn btn-primary btn-block" style="margin-top:10px;" onclick="${go('workout')}">Log workout</button>`;
+  } else if(item.category === 'custom'){
+    const done = todayRows.length > 0;
+    body = done ? `<div class="meta">✅ Logged for today.</div>` : `<button class="btn btn-primary btn-block" onclick="${go('checkin')}">Log today's check-in</button>`;
+  } else if(item.category === 'body'){
+    body = `<div class="log-today-row"><input type="number" step="any" id="ch-amt-${id}" placeholder="Reading (${bodyUnitLabel(item.metricKey) || ''})"><button class="btn btn-primary" onclick="${go('body')}">Log</button></div>`;
+  } else {
+    const sum = todayRows.reduce((sm, l) => sm + chNum(l.value), 0);
+    const typed = (item.metricKey === 'exercise_minutes' && (item.workoutTypes || []).length)
+      ? `<select id="ch-type-${id}" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-size:14px; margin-bottom:8px;">${challengeAllowedTypeOptions(item)}</select>` : '';
+    body = `${sum > 0 ? `<div class="meta" style="margin-bottom:6px;">Logged ${chFmt(sum)}${item.unit ? ' ' + item.unit : ''} so far today</div>` : ''}${typed}
+      <div class="log-today-row"><input type="number" step="any" min="0" id="ch-amt-${id}" placeholder="${item.label}${item.unit ? ' (' + item.unit + ')' : ''}"><button class="btn btn-primary" onclick="${go('amount')}">Log</button></div>`;
+  }
+  return `<div class="log-today-box">${head}${body}</div>`;
+}
+async function logChallengeItem(challengeId, itemId, kind){
+  const ch = myChallenges.find(c => c.id === challengeId);
+  const item = ch && ch.items.find(i => i.id === itemId);
+  if(!item) return;
+  const el = id => document.getElementById(id);
+  const payload = { date: todayKey(), value: null, slipped: false, details: null };
+  if(kind === 'slip'){ payload.slipped = true; }
+  else if(kind === 'checkin'){ payload.value = 1; }
+  else if(kind === 'workout'){
+    const minutes = parseFloat(el('ch-min-' + itemId).value) || 0;
+    const calories = parseFloat(el('ch-cal-' + itemId).value) || 0;
+    if(!(minutes > 0)){ showToast('Enter the minutes first'); return; }
+    payload.value = minutes; payload.details = { type: el('ch-type-' + itemId).value, calories };
+  } else if(kind === 'body'){
+    const v = bodyFromInput(item.metricKey, el('ch-amt-' + itemId).value);
+    if(v === null || !(v > 0)){ showToast('Enter a reading first'); return; }
+    payload.value = v;
+  } else {
+    const v = parseFloat(el('ch-amt-' + itemId).value);
+    const ok = item.metricKey === 'sugar' ? (!isNaN(v) && v >= 0) : (v > 0);
+    if(!ok){ showToast('Enter an amount first'); return; }
+    payload.value = v;
+    const t = el('ch-type-' + itemId);
+    if(t) payload.details = { type: t.value };
+  }
+  let ok = false;
+  const link = challengeLinkFor(itemId);
+  if(link){
+    const f = findGoalMetric(link.goalMetricId);
+    ok = f ? await insertGoalLogForItem(f.goal, f.metric, item, payload) : false;
+    if(!ok) showToast("Couldn't log that to your linked goal");
+  } else {
+    const { error } = await sbClient.from('challenge_logs').insert({
+      challenge_id: challengeId, challenge_item_id: itemId, user_id: currentUser.id, log_date: payload.date,
+      value: payload.value, slipped: payload.slipped, details: payload.details, source: 'manual'
+    });
+    if(error){ showToast("Couldn't log that — " + error.message); return; }
+    ok = true;
+  }
+  if(!ok) return;
+  await loadChallenges({ noLink:true });
+  if(link) await reconcileChallengeLinks();
+  showToast(kind === 'slip' ? 'Logged — tomorrow is a fresh start' : 'Logged 🎉');
+  render('challenge-detail');
+}
+
+// =======================================================================
+// GOAL <-> CHALLENGE LINKING
+//   An item and a goal are "the same" when type, target, period, mode,
+//   unit and workout types all match exactly (custom/abstain goals also need
+//   the same wording — capitalization aside). A linked goal is the single
+//   record: its logs are mirrored into the challenge, and logging inside the
+//   challenge writes to the goal.
+// =======================================================================
+function chNorm(t){ return String(t || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+function chSameTypes(a, b){
+  const x = (a || []).slice().sort().join(','), y = (b || []).slice().sort().join(',');
+  return x === y;
+}
+function challengeItemMatchesGoalMetric(item, g, m){
+  if(!m || item.category !== g.category || item.metricKey !== m.key) return false;
+  const sameNum = (a, b) => Math.abs(chNum(a) - chNum(b)) < 0.0001;
+  if(item.category === 'withhold') return chNorm(item.label) === chNorm(g.title);
+  if(!sameNum(item.targetValue, m.value)) return false;
+  if(item.category === 'nutrition') return !!m.enabled;
+  if(item.category === 'water') return true;
+  if(item.category === 'body') return true;
+  if(item.category === 'custom' && item.metricKey === 'custom' && chNorm(item.label) !== chNorm(g.title)) return false;
+  if(item.periodLabel !== (m.periodLabel || 'day')) return false;
+  if(item.periodLabel === 'custom' && parseInt(item.customDays) !== parseInt(m.customDays)) return false;
+  if(item.category === 'steps'){
+    if((item.stepsMode || 'daily') !== (m.stepsMode || 'daily')) return false;
+    if(item.metricKey === 'distance' && (item.unit || '') !== (m.unit || '')) return false;
+  }
+  if(item.metricKey === 'workout' || item.metricKey === 'exercise_minutes') return chSameTypes(item.workoutTypes, m.workoutTypes);
+  return true;
+}
+function findMatchingGoalForItem(item){
+  const sorted = goals.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  for(const g of sorted){
+    for(const m of (g.metrics || [])){
+      if(challengeItemMatchesGoalMetric(item, g, m)) return { goal:g, metric:m };
+    }
+  }
+  return null;
+}
+async function loadChallengeLinks(){
+  if(!currentUser){ challengeLinks = []; return; }
+  const { data, error } = await sbClient.from('challenge_item_links').select('challenge_item_id, goal_metric_id, status');
+  if(error){ challengeLinks = []; return; }
+  challengeLinks = (data || []).map(l => ({ itemId: l.challenge_item_id, goalMetricId: l.goal_metric_id, status: l.status }));
+}
+async function autoLinkChallengeItems(){
+  if(challengeLinkBusy || !currentUser || !goals.length || !myChallenges.length) return;
+  challengeLinkBusy = true;
+  let changed = false;
+  try{
+    // 1. drop links whose goal was edited or deleted so they no longer match
+    for(const l of challengeLinks.filter(x => x.status === 'linked')){
+      const item = findChallengeItem(l.itemId);
+      if(!item) continue;
+      const f = findGoalMetric(l.goalMetricId);
+      if(!f || !challengeItemMatchesGoalMetric(item, f.goal, f.metric)){
+        await sbClient.from('challenge_item_links').delete().eq('challenge_item_id', l.itemId).eq('user_id', currentUser.id);
+        await sbClient.from('challenge_logs').update({ mirrored:false, source_ref:null }).eq('challenge_item_id', l.itemId).eq('user_id', currentUser.id).eq('mirrored', true);
+        challengeLinks = challengeLinks.filter(x => x.itemId !== l.itemId);
+        changed = true;
+      }
+    }
+    // 2. link identical goals to items they don't have a link for yet
+    for(const ch of myChallenges){
+      if(!ch.participants.some(pt => pt.userId === currentUser.id)) continue;
+      if(ch.endDate < todayKey()) continue;
+      for(const item of ch.items){
+        if(challengeLinks.some(l => l.itemId === item.id && (l.status === 'declined' || findGoalMetric(l.goalMetricId)))) continue;
+        const cand = findMatchingGoalForItem(item);
+        if(!cand) continue;
+        if(cand.goal.hidden){ pendingHiddenLinks.push({ itemId:item.id, goalMetricId:cand.metric.id }); continue; }
+        if(await createChallengeLink(ch, item, cand)) changed = true;
+      }
+    }
+  } finally { challengeLinkBusy = false; }
+  if(changed){ await loadChallengeLinks(); await loadChallenges({ noLink:true }); await reconcileChallengeLinks(); if(String(currentView).indexOf('challenge') === 0 || currentView === 'dashboard') render(currentView); }
+  showNextHiddenLinkPrompt();
+}
+async function createChallengeLink(ch, item, cand){
+  // Anything typed into the challenge before the goal existed moves into the goal first.
+  const imported = await importChallengeLogsIntoGoal(ch, item, cand.goal, cand.metric);
+  if(imported){
+    await sbClient.from('challenge_logs').delete().eq('challenge_item_id', item.id).eq('user_id', currentUser.id).eq('mirrored', false);
+  }
+  const { error } = await sbClient.from('challenge_item_links').upsert(
+    { user_id: currentUser.id, challenge_item_id: item.id, goal_metric_id: cand.metric.id, status:'linked' }, { onConflict:'user_id,challenge_item_id' });
+  return !error;
+}
+function showNextHiddenLinkPrompt(){
+  if(!pendingHiddenLinks.length) return;
+  if(document.getElementById('modal-overlay').style.display === 'flex') return;
+  const next = pendingHiddenLinks[0];
+  const item = findChallengeItem(next.itemId), f = findGoalMetric(next.goalMetricId), ch = item && challengeOfItem(item.id);
+  if(!item || !f){ pendingHiddenLinks.shift(); showNextHiddenLinkPrompt(); return; }
+  openModal(`
+    <div class="modal-title">Link your hidden goal?</div>
+    <div class="modal-desc">“${item.label}” in “${ch.title}” is identical to your hidden goal “${f.goal.title}”. Linking shares your daily numbers for it with the people in this challenge. The goal stays hidden on your dashboard.</div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="answerHiddenLink(false)">No, keep separate</button>
+      <button class="btn btn-primary" onclick="answerHiddenLink(true)">Yes, link it</button>
+    </div>
+  `);
+}
+async function answerHiddenLink(yes){
+  const next = pendingHiddenLinks.shift();
+  closeModal();
+  if(next){
+    const item = findChallengeItem(next.itemId), f = findGoalMetric(next.goalMetricId), ch = item && challengeOfItem(item.id);
+    if(item && f){
+      if(yes){ await createChallengeLink(ch, item, { goal:f.goal, metric:f.metric }); }
+      else { await sbClient.from('challenge_item_links').upsert({ user_id: currentUser.id, challenge_item_id: item.id, goal_metric_id: null, status:'declined' }, { onConflict:'user_id,challenge_item_id' }); }
+      await loadChallengeLinks(); await loadChallenges({ noLink:true }); await reconcileChallengeLinks();
+    }
+  }
+  showNextHiddenLinkPrompt();
+}
+
+// ---- writing a log into the goal (used when logging inside a linked item,
+// and when a challenge-only history is folded into a new goal) ----
+function goalDatesWithData(item, g){
+  if(item.category === 'steps') return new Set((g.stepsLog || []).map(e => e.date));
+  if(item.category === 'water') return new Set((g.waterLog || []).map(e => e.date));
+  if(item.category === 'body') return new Set((g.bodyLog || []).map(e => e.date));
+  if(item.category === 'withhold') return new Set((g.slipLog || []).map(e => e.date));
+  if(item.category === 'nutrition') return new Set((g.foodLog || []).filter(e => chNum(e[({ calories:'calories', protein:'protein', fat:'fat', carbs:'carbs', sugar:'sugar' })[item.metricKey]]) > 0).map(e => e.date));
+  return new Set((g.customLog || []).map(e => e.date));
+}
+async function importChallengeLogsIntoGoal(ch, item, g, m){
+  const mine = ch.logs.filter(r => r.userId === currentUser.id && r.itemId === item.id && !r.mirrored && r.date >= ch.startDate);
+  if(!mine.length) return true;
+  const have = goalDatesWithData(item, g);
+  for(const r of mine){
+    if(have.has(r.date)) continue;
+    const ok = await insertGoalLogForItem(g, m, item, { date:r.date, value:r.value, slipped:r.slipped, details:r.details });
+    if(!ok) return false;
+  }
+  return true;
+}
+async function insertGoalLogForItem(g, m, item, p){
+  const date = p.date || todayKey();
+  const ts = d => new Date(d.logged_at).getTime();
+  try{
+    if(item.category === 'nutrition'){
+      const col = { calories:'calories', protein:'protein_g', fat:'fat_g', carbs:'carbs_g', sugar:'sugar_g' }[item.metricKey];
+      const row = { goal_id: g.id, log_date: date, name: 'Logged in a challenge', calories: 0, protein_g: 0, fat_g: 0, carbs_g: 0, sugar_g: null, source: 'manual' };
+      row[col] = chNum(p.value);
+      const { data, error } = await sbClient.from('food_log_entries').insert(row).select().single();
+      if(error) return false;
+      g.foodLog.push({ id:data.id, date:data.log_date, name:data.name, protein:data.protein_g, fat:data.fat_g, carbs:data.carbs_g, sugar:data.sugar_g, calories:data.calories, source:data.source, loggedAt:ts(data) });
+      return true;
+    }
+    if(item.category === 'withhold'){
+      if(!p.slipped) return true;
+      await sbClient.from('goal_metric_logs').delete().eq('goal_metric_id', m.id).eq('log_date', date);
+      const { data, error } = await sbClient.from('goal_metric_logs').insert({ goal_metric_id: m.id, log_date: date, completed: true }).select().single();
+      if(error) return false;
+      g.slipLog = (g.slipLog || []).filter(e => e.date !== date);
+      g.slipLog.push({ id:data.id, date:data.log_date, loggedAt:ts(data) });
+      return true;
+    }
+    let row = { goal_metric_id: m.id, log_date: date };
+    if(item.metricKey === 'workout'){ row.completed = true; row.value = p.value || null; row.details = p.details || {}; }
+    else if(item.category === 'custom'){
+      if((g.customLog || []).some(e => e.date === date)) return true;
+      row.completed = true;
+    } else { row.value = p.value; }
+    const { data, error } = await sbClient.from('goal_metric_logs').insert(row).select().single();
+    if(error) return false;
+    if(item.category === 'steps') g.stepsLog.push({ id:data.id, date:data.log_date, value:data.value, loggedAt:ts(data) });
+    else if(item.category === 'water') g.waterLog.push({ id:data.id, date:data.log_date, amount:data.value, loggedAt:ts(data) });
+    else if(item.category === 'body'){ g.bodyLog.push({ id:data.id, date:data.log_date, value:parseFloat(data.value), loggedAt:ts(data) }); g.bodyLog.sort((a, b) => a.date === b.date ? a.loggedAt - b.loggedAt : (a.date < b.date ? -1 : 1)); }
+    else if(item.metricKey === 'workout'){ const d = p.details || {}; g.customLog.push({ id:data.id, date:data.log_date, loggedAt:ts(data), minutes:data.value, type:d.type || '', calories:d.calories || 0 }); }
+    else g.customLog.push({ id:data.id, date:data.log_date, loggedAt:ts(data) });
+    return true;
+  }catch(e){ return false; }
+}
+
+// ---- keeping the challenge copy of a linked goal up to date ----
+function desiredMirrorRows(ch, item, g){
+  const today = todayKey();
+  const endKey = ch.endDate < today ? ch.endDate : today;
+  const userStart = challengeUserStart(ch, currentUser.id);
+  const from = dateKey(addDays(parseDateKey(userStart), -CH_LOOKBACK_DAYS));
+  const inR = d => d >= from && d <= endKey;
+  const out = [];
+  const add = (ref, r) => out.push(Object.assign({ ref, slipped:false, source:'manual', details:null, value:null }, r));
+  const src = e => e.source === 'health' ? 'health' : 'manual';
+  if(item.category === 'steps') (g.stepsLog || []).forEach(e => inR(e.date) && add('l:' + e.id, { date:e.date, value:e.value, source:src(e) }));
+  else if(item.category === 'water') (g.waterLog || []).forEach(e => inR(e.date) && add('l:' + e.id, { date:e.date, value:e.amount, source:src(e) }));
+  else if(item.category === 'body') (g.bodyLog || []).forEach(e => inR(e.date) && add('l:' + e.id, { date:e.date, value:e.value, source:src(e) }));
+  else if(item.category === 'withhold'){
+    const slipDates = new Set();
+    (g.slipLog || []).forEach(e => { if(inR(e.date)){ slipDates.add(e.date); add('l:' + e.id, { date:e.date, slipped:true }); } });
+    const created = dateKey(new Date(g.createdAt || Date.now()));
+    let c = parseDateKey(from);
+    while(dateKey(c) < userStart){
+      const d = dateKey(c);
+      if(d >= created && !slipDates.has(d)) add('clean:' + d, { date:d, value:1, details:{ clean:true } });
+      c = addDays(c, 1);
+    }
+  } else if(item.category === 'nutrition'){
+    const dates = new Set((g.foodLog || []).map(e => e.date));
+    dates.forEach(d => {
+      if(!inR(d)) return;
+      const v = foodTotalsOnDate(g, d)[item.metricKey];
+      if(chNum(v) > 0 || item.metricKey === 'sugar') add('day:' + d, { date:d, value:chNum(v) });
+    });
+  } else if(item.metricKey === 'workout'){
+    (g.customLog || []).forEach(e => inR(e.date) && add('l:' + e.id, { date:e.date, value:e.minutes || null, details:{ type:e.type || '', calories:e.calories || 0 }, source:src(e) }));
+  } else {
+    (g.customLog || []).forEach(e => inR(e.date) && add('l:' + e.id, { date:e.date, value:1, source:src(e) }));
+  }
+  return out;
+}
+function scheduleChallengeReconcile(){
+  if(challengeReconcileTimer || !currentUser || !challengeLinks.length) return;
+  challengeReconcileTimer = setTimeout(() => { challengeReconcileTimer = null; reconcileChallengeLinks(); }, 700);
+}
+async function reconcileChallengeLinks(){
+  if(challengeReconcileBusy || !currentUser) return;
+  const links = challengeLinks.filter(l => l.status === 'linked');
+  if(!links.length) return;
+  challengeReconcileBusy = true;
+  let wrote = false;
+  try{
+    for(const l of links){
+      const item = findChallengeItem(l.itemId), f = findGoalMetric(l.goalMetricId), ch = item && challengeOfItem(item.id);
+      if(!item || !f || !ch) continue;
+      const desired = desiredMirrorRows(ch, item, f.goal);
+      const existing = ch.logs.filter(r => r.userId === currentUser.id && r.itemId === item.id && r.mirrored);
+      const exByRef = new Map(existing.map(r => [r.sourceRef, r]));
+      const dsByRef = new Map(desired.map(d => [d.ref, d]));
+      const toInsert = desired.filter(d => !exByRef.has(d.ref));
+      const toDelete = existing.filter(r => !dsByRef.has(r.sourceRef));
+      const same = (r, d) => r.date === d.date && chNum(r.value) === chNum(d.value) && !!r.slipped === !!d.slipped && r.source === d.source && JSON.stringify(r.details || null) === JSON.stringify(d.details || null);
+      const toUpdate = desired.filter(d => exByRef.has(d.ref) && !same(exByRef.get(d.ref), d));
+      if(toInsert.length){
+        const { error } = await sbClient.from('challenge_logs').insert(toInsert.map(d => ({
+          challenge_id: ch.id, challenge_item_id: item.id, user_id: currentUser.id, log_date: d.date, value: d.value, slipped: d.slipped,
+          source: d.source, details: d.details, mirrored: true, source_ref: d.ref })));
+        if(!error) wrote = true;
+      }
+      if(toDelete.length){
+        const { error } = await sbClient.from('challenge_logs').delete().in('id', toDelete.map(r => r.id));
+        if(!error) wrote = true;
+      }
+      for(const d of toUpdate){
+        const { error } = await sbClient.from('challenge_logs').update({ log_date:d.date, value:d.value, slipped:d.slipped, source:d.source, details:d.details }).eq('id', exByRef.get(d.ref).id);
+        if(!error) wrote = true;
+      }
+    }
+  } finally { challengeReconcileBusy = false; }
+  if(wrote){
+    await loadChallenges({ noLink:true });
+    if(String(currentView).indexOf('challenge') === 0) render(currentView);
+  }
+}
+setInterval(() => { if(!document.hidden) scheduleChallengeReconcile(); }, 6000);
+
 // Combined score across every item in the challenge — sum, not average,
 // so showing up across the whole challenge beats acing just one item.
 function challengePointsForUser(ch, userId){
@@ -6606,16 +7192,6 @@ function challengeStatus(ch){
   if(today < ch.startDate) return { phase:'upcoming', days: Math.round((parseDateKey(ch.startDate)-parseDateKey(today))/86400000) };
   if(today > ch.endDate) return { phase:'ended', days: 0 };
   return { phase:'active', days: Math.round((parseDateKey(ch.endDate)-parseDateKey(today))/86400000) + 1 };
-}
-function itemEmoji(item){
-  if(item.category === 'nutrition') return metricStyle(item.metricKey).emoji;
-  return { steps:'👣', custom:'✅', withhold:'🚫' }[item.category] || '🎯';
-}
-function challengeItemTargetLabel(item){
-  if(item.category === 'withhold') return `${item.label} — no slipping`;
-  if(item.category === 'custom') return `${item.label}: ${item.targetValue}x / ${periodNounFor(item.periodLabel)}`;
-  if(item.category === 'steps') return `${item.label}: ${Number(item.targetValue).toLocaleString()}${item.stepsMode==='daily' ? '/day' : '/' + periodNounFor(item.periodLabel)}`;
-  return `${item.label}: ${item.targetValue}${item.unit?' '+item.unit:''}/day`;
 }
 function challengeSummaryLabel(ch){
   return ch.items.map(it => it.label).join(' · ') || 'No items yet';
@@ -6691,354 +7267,26 @@ function confirmChallengeName(){
   const cd = challengeDraft;
   if(!cd.title || !cd.title.trim()){ showToast('Give your challenge a name'); return; }
   if(!cd.startDate || !cd.endDate || cd.endDate < cd.startDate){ showToast('Check your start/end dates'); return; }
-  render('challenge-new-type');
+  if(cd.items.length) render('challenge-new-review'); else beginChallengeItem();
 }
 
 // ---- Step 2: what type of item ----
-function viewChallengeNewType(){
-  return `
-    <div class="wizard-head">
-      <div class="back-btn" onclick="render('challenge-new-name')">${chevron()}</div>
-      <div>
-        <div class="step-title">What type of contest?</div>
-        <div class="step-sub">Pick one — you can add more areas after this one.</div>
-      </div>
-    </div>
-    <div class="category-grid">
-      <button class="category-option" onclick="pickChallengeItemType('nutrition')">
-        <div class="icon" style="background:${withOpacity(CATEGORY_ACCENT_HEX.nutrition,0.16)};">${targetGlyph()}</div>
-        <div><h3>Nutrition</h3><p>Everyone hits the same calorie, protein, fat, carb, or water target.</p></div>
-      </button>
-      <button class="category-option" onclick="pickChallengeItemType('steps')">
-        <div class="icon" style="background:${withOpacity(CATEGORY_ACCENT_HEX.steps,0.16)};">${stepsGlyph()}</div>
-        <div><h3>Steps</h3><p>A shared step target — daily, or totaled over a period.</p></div>
-      </button>
-      <button class="category-option" onclick="pickChallengeItemType('custom')">
-        <div class="icon" style="background:${withOpacity(CATEGORY_ACCENT_HEX.custom,0.16)};">${checkGlyph()}</div>
-        <div><h3>Custom</h3><p>Anything else — "workout 4x a week," your call.</p></div>
-      </button>
-      <button class="category-option" onclick="pickChallengeItemType('withhold')">
-        <div class="icon" style="background:${withOpacity(CATEGORY_ACCENT_HEX.withhold,0.12)};">${withholdGlyph()}</div>
-        <div><h3>Abstain</h3><p>Whoever stays cleanest wins — one slip costs that day's points.</p></div>
-      </button>
-    </div>
-  `;
-}
-let challengeItemBuilder = null;
-function pickChallengeItemType(cat){
-  if(cat === 'nutrition'){
-    challengeItemBuilder = {
-      category: 'nutrition', sex: null, age: '', heightFt: '', heightIn: '', heightCm: '', weightLb: '', weightKg: '', activity: null, direction: null,
-      calculated: false,
-      macros: {
-        calories: { checked:false, value:'' }, protein: { checked:false, value:'' }, fat: { checked:false, value:'' },
-        carbs: { checked:false, value:'' }, water: { checked:false, value:'' }
-      }
-    };
-    render('challenge-new-nutrition');
-  } else if(cat === 'steps'){
-    challengeItemBuilder = { category:'steps', metricKey:'steps', label:'Steps', targetValue:'', unit:'', periodLabel:'week', customDays:7, stepsMode:'daily' };
-    render('challenge-new-steps');
-  } else if(cat === 'custom'){
-    challengeItemBuilder = { category:'custom', metricKey:'custom', label:'', targetValue:'', unit:'', periodLabel:'week', customDays:7 };
-    render('challenge-new-custom');
-  } else {
-    challengeItemBuilder = { category:'withhold', metricKey:'withhold', label:'' };
-    render('challenge-new-withhold');
-  }
-}
-function newItemPeriodPickerHtml(includeDay){
-  const d = challengeItemBuilder;
-  return `
-    <div class="field">
-      <label>Period</label>
-      <select onchange="challengeItemBuilder.periodLabel=this.value; render(currentView);">
-        ${includeDay ? `<option value="day" ${d.periodLabel==='day'?'selected':''}>Daily</option>` : ''}
-        <option value="week" ${d.periodLabel==='week'?'selected':''}>Weekly</option>
-        <option value="month" ${d.periodLabel==='month'?'selected':''}>Monthly</option>
-        <option value="custom" ${d.periodLabel==='custom'?'selected':''}>Custom stretch</option>
-      </select>
-    </div>
-    ${d.periodLabel==='month' ? `<div class="hint">Resets on the same date each month as the challenge's start date, not the calendar's 1st.</div>` : ''}
-    ${d.periodLabel==='custom' ? `
-      <div class="field">
-        <label>Days per period</label>
-        <input type="number" value="${d.customDays}" oninput="challengeItemBuilder.customDays=this.value" placeholder="e.g. 10">
-      </div>
-    ` : ''}
-  `;
-}
 
 // ---- nutrition item: full-screen DRI calculator + macro checklist ----
-function viewChallengeNewNutrition(){
-  const d = challengeItemBuilder;
-  const canCalc = d.sex && d.age && d.activity && d.direction &&
-    (nutritionUnits==='us' ? (d.heightFt && d.weightLb) : (d.heightCm && d.weightKg));
-  return `
-    <div class="wizard-head">
-      <div class="back-btn" onclick="render('challenge-new-type')">${chevron()}</div>
-      <div>
-        <div class="step-title">Nutrition item</div>
-        <div class="step-sub">Uses the same calculator as a personal nutrition goal.</div>
-      </div>
-    </div>
-    <div class="unit-toggle">
-      <button class="${nutritionUnits==='us'?'active':''}" onclick="setChallengeNutritionUnits('us')">US (lb, ft/in)</button>
-      <button class="${nutritionUnits==='metric'?'active':''}" onclick="setChallengeNutritionUnits('metric')">Metric (kg, cm)</button>
-    </div>
-    <div class="field">
-      <label>Sex</label>
-      <div class="pill-group">
-        <button class="pill ${d.sex==='female'?'active':''}" onclick="setItemBuilderField('sex','female')">Female</button>
-        <button class="pill ${d.sex==='male'?'active':''}" onclick="setItemBuilderField('sex','male')">Male</button>
-      </div>
-    </div>
-    <div class="field">
-      <label>Age</label>
-      <input type="number" placeholder="Years" value="${d.age}" oninput="challengeItemBuilder.age=this.value">
-    </div>
-    ${nutritionUnits==='us' ? `
-      <div class="row-2">
-        <div class="field">
-          <label>Height</label>
-          <div style="display:flex; gap:8px;">
-            <input type="number" placeholder="ft" value="${d.heightFt}" oninput="challengeItemBuilder.heightFt=this.value">
-            <input type="number" placeholder="in" value="${d.heightIn}" oninput="challengeItemBuilder.heightIn=this.value">
-          </div>
-        </div>
-        <div class="field"><label>Weight</label><input type="number" placeholder="lb" value="${d.weightLb}" oninput="challengeItemBuilder.weightLb=this.value"></div>
-      </div>
-    ` : `
-      <div class="row-2">
-        <div class="field"><label>Height</label><input type="number" placeholder="cm" value="${d.heightCm}" oninput="challengeItemBuilder.heightCm=this.value"></div>
-        <div class="field"><label>Weight</label><input type="number" placeholder="kg" value="${d.weightKg}" oninput="challengeItemBuilder.weightKg=this.value"></div>
-      </div>
-    `}
-    <div class="field">
-      <label>Activity level</label>
-      <div class="pill-group">
-        ${['inactive','low_active','active','very_active'].map(lvl => `<button class="pill ${d.activity===lvl?'active':''}" onclick="setItemBuilderField('activity','${lvl}')">${activityLabel(lvl)}</button>`).join('')}
-      </div>
-    </div>
-    <div class="field">
-      <label>Target direction</label>
-      <div class="pill-group">
-        <button class="pill ${d.direction==='lose'?'active':''}" onclick="setItemBuilderField('direction','lose')">Lose weight</button>
-        <button class="pill ${d.direction==='maintain'?'active':''}" onclick="setItemBuilderField('direction','maintain')">Maintain</button>
-        <button class="pill ${d.direction==='gain'?'active':''}" onclick="setItemBuilderField('direction','gain')">Gain weight</button>
-      </div>
-    </div>
-    <div class="hint" style="margin-bottom:10px;">This calculates a starting point, used as the shared target for everyone — every number below is still editable.</div>
-    <button class="btn btn-ghost btn-block" style="margin-bottom:14px;" onclick="calculateChallengeNutrition()" ${canCalc ? '' : 'disabled'}>Calculate suggested targets</button>
-    ${d.calculated ? nutritionMacroChecklistHtml() : ''}
-    <div class="btn-row">
-      <button class="btn btn-primary btn-block" onclick="confirmNutritionItems()">Add checked macros →</button>
-    </div>
-  `;
-}
-function nutritionMacroChecklistHtml(){
-  const d = challengeItemBuilder;
-  const alreadyAdded = new Set(challengeDraft.items.filter(it => it.category === 'nutrition').map(it => it.metricKey));
-  const remaining = ['calories','protein','fat','carbs','water'].filter(k => !alreadyAdded.has(k));
-  if(remaining.length === 0) return `<div class="stat-ab-empty">All 5 macros are already in this challenge.</div>`;
-  return remaining.map(key => {
-    const m = d.macros[key];
-    const style = metricStyle(key);
-    return `
-      <div class="metric-card ${m.checked ? '' : 'disabled'}" style="border-left: 4px solid ${style.color};">
-        <div class="metric-head">
-          <div>
-            <div class="metric-name">${style.emoji} ${METRIC_FIXED_LABEL[key]}</div>
-            <div class="metric-value-row">
-              <input type="number" value="${m.value}" ${m.checked?'':'disabled'} style="color:${style.color};" oninput="challengeItemBuilder.macros['${key}'].value=this.value">
-              <span class="metric-unit">${NUTRITION_METRIC_UNIT[key]} / day</span>
-            </div>
-          </div>
-          <label class="switch">
-            <input type="checkbox" ${m.checked?'checked':''} onchange="toggleItemBuilderMacro('${key}')">
-            <span class="track"></span>
-          </label>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-function setChallengeNutritionUnits(u){ nutritionUnits = u; render('challenge-new-nutrition'); }
-function setItemBuilderField(key, val){ challengeItemBuilder[key] = val; render('challenge-new-nutrition'); }
-function calculateChallengeNutrition(){
-  const r = calculateDRI(challengeItemBuilder);
-  const d = challengeItemBuilder;
-  d.macros.calories.value = r.calories;
-  d.macros.protein.value = r.proteinG;
-  d.macros.fat.value = r.fatG;
-  d.macros.carbs.value = r.carbG;
-  d.macros.water.value = r.waterOz;
-  ['calories','protein','fat','carbs','water'].forEach(k => { d.macros[k].checked = true; });
-  d.calculated = true;
-  render('challenge-new-nutrition');
-}
-function toggleItemBuilderMacro(key){ challengeItemBuilder.macros[key].checked = !challengeItemBuilder.macros[key].checked; render('challenge-new-nutrition'); }
-function confirmNutritionItems(){
-  const d = challengeItemBuilder;
-  if(!d.calculated){ showToast('Calculate targets first'); return; }
-  const checked = ['calories','protein','fat','carbs','water'].filter(k => d.macros[k].checked);
-  if(checked.length === 0){ showToast('Check at least one macro to include'); return; }
-  for(const key of checked){
-    if(!d.macros[key].value || parseFloat(d.macros[key].value) <= 0){ showToast(`Set a valid target for ${METRIC_FIXED_LABEL[key]}`); return; }
-  }
-  checked.forEach(key => {
-    challengeDraft.items.push({
-      category: 'nutrition', metricKey: key, label: METRIC_FIXED_LABEL[key],
-      targetValue: d.macros[key].value, unit: NUTRITION_METRIC_UNIT[key],
-      periodLabel: 'day', customDays: null, stepsMode: null,
-      ptsFull: 10, ptsNinety: 7, ptsSeventy: 3, ptsBelow: 0
-    });
-  });
-  challengeItemBuilder = null;
-  openAddAnotherModal();
-}
 
 // ---- steps item ----
-function viewChallengeNewSteps(){
-  const d = challengeItemBuilder;
-  return `
-    <div class="wizard-head">
-      <div class="back-btn" onclick="render('challenge-new-type')">${chevron()}</div>
-      <div>
-        <div class="step-title">Steps item</div>
-        <div class="step-sub">A shared step target for everyone.</div>
-      </div>
-    </div>
-    <div class="field">
-      <label>Step target</label>
-      <input type="number" value="${d.targetValue}" oninput="challengeItemBuilder.targetValue=this.value" placeholder="e.g. 8000">
-    </div>
-    <div class="field">
-      <label>Counted how?</label>
-      <select onchange="challengeItemBuilder.stepsMode=this.value; render('challenge-new-steps');">
-        <option value="daily" ${d.stepsMode==='daily'?'selected':''}>Every single day</option>
-        <option value="cumulative" ${d.stepsMode==='cumulative'?'selected':''}>Total over a period</option>
-      </select>
-    </div>
-    ${d.stepsMode==='cumulative' ? newItemPeriodPickerHtml(false) : ''}
-    <div class="btn-row">
-      <button class="btn btn-primary btn-block" onclick="confirmSimpleItem()">Add item →</button>
-    </div>
-  `;
-}
 // ---- custom item ----
-function viewChallengeNewCustom(){
-  const d = challengeItemBuilder;
-  return `
-    <div class="wizard-head">
-      <div class="back-btn" onclick="render('challenge-new-type')">${chevron()}</div>
-      <div>
-        <div class="step-title">Custom item</div>
-        <div class="step-sub">Anything else — your call.</div>
-      </div>
-    </div>
-    <div class="field">
-      <label>Item name</label>
-      <input type="text" value="${d.label}" oninput="challengeItemBuilder.label=this.value" placeholder="e.g. Workout">
-    </div>
-    <div class="field">
-      <label>Target count per period</label>
-      <input type="number" value="${d.targetValue}" oninput="challengeItemBuilder.targetValue=this.value" placeholder="e.g. 4">
-    </div>
-    ${newItemPeriodPickerHtml(true)}
-    <div class="btn-row">
-      <button class="btn btn-primary btn-block" onclick="confirmSimpleItem()">Add item →</button>
-    </div>
-  `;
-}
 // ---- withhold item ----
-function viewChallengeNewWithhold(){
-  const d = challengeItemBuilder;
-  return `
-    <div class="wizard-head">
-      <div class="back-btn" onclick="render('challenge-new-type')">${chevron()}</div>
-      <div>
-        <div class="step-title">Abstain item</div>
-        <div class="step-sub">No numeric target — a clean day wins.</div>
-      </div>
-    </div>
-    <div class="field">
-      <label>Item name</label>
-      <input type="text" value="${d.label}" oninput="challengeItemBuilder.label=this.value" placeholder="e.g. No smoking">
-    </div>
-    <div class="tip-card" style="align-items:flex-start;"><span class="tip-text">🚫 A clean day (no slip logged) earns full points, a slipped day earns none.</span></div>
-    <div class="btn-row">
-      <button class="btn btn-primary btn-block" onclick="confirmSimpleItem()">Add item →</button>
-    </div>
-  `;
-}
-function confirmSimpleItem(){
-  const d = challengeItemBuilder;
-  if((d.category === 'custom' || d.category === 'withhold') && !d.label.trim()){ showToast('Give this item a name'); return; }
-  if(d.category !== 'withhold' && (!d.targetValue || parseFloat(d.targetValue) <= 0)){ showToast('Set a target for this item'); return; }
-  challengeDraft.items.push(Object.assign({ ptsFull:10, ptsNinety:7, ptsSeventy:3, ptsBelow:0 }, d));
-  challengeItemBuilder = null;
-  openAddAnotherModal();
-}
 
 // ---- "add another?" junction (a modal, not a screen — matches how it was described) ----
-function openAddAnotherModal(){
-  openModal(`
-    <div class="modal-title">Want to add another area?</div>
-    <div class="modal-desc">You can mix nutrition, steps, custom, and abstain items in one challenge.</div>
-    <div class="modal-actions">
-      <button class="btn btn-ghost" onclick="closeModal(); render('challenge-new-points');">No, I'm done</button>
-      <button class="btn btn-primary" onclick="closeModal(); render('challenge-new-type');">Yes, add another</button>
-    </div>
-  `);
-}
 
 // ---- points step: per-item, editable, defaults to the standard scale ----
-function viewChallengeNewPoints(){
-  const cd = challengeDraft;
-  if(cd.items.length === 0){ render('challenge-new-type'); return ''; }
-  return `
-    <div class="wizard-head">
-      <div class="back-btn" onclick="openAddAnotherModal()">${chevron()}</div>
-      <div>
-        <div class="step-title">Set the points</div>
-        <div class="step-sub">Defaults: 10 for hitting it, 7 for 90%+, 3 for 70%+, 0 below. Edit any of these per item.</div>
-      </div>
-    </div>
-    ${cd.items.map((it,i) => challengePointsEditRowHtml(it,i)).join('')}
-    <div class="btn-row">
-      <button class="btn btn-primary btn-block" onclick="render('challenge-new-invite')">Next →</button>
-    </div>
-  `;
-}
-function challengePointsEditRowHtml(it, i){
-  const style = it.category === 'nutrition' ? metricStyle(it.metricKey) : { emoji: itemEmoji(it), color: CATEGORY_ACCENT_HEX[it.category] || 'var(--navy)' };
-  if(it.category === 'withhold'){
-    return `
-      <div class="points-edit-card" style="border-left:3px solid ${style.color};">
-        <div class="points-edit-title">${style.emoji} ${it.label}</div>
-        <div class="points-edit-row"><label>Clean day</label><input type="number" value="${it.ptsFull}" oninput="challengeDraft.items[${i}].ptsFull=this.value"></div>
-        <div class="points-edit-row"><label>Slip</label><input type="number" value="${it.ptsBelow}" oninput="challengeDraft.items[${i}].ptsBelow=this.value"></div>
-      </div>
-    `;
-  }
-  return `
-    <div class="points-edit-card" style="border-left:3px solid ${style.color};">
-      <div class="points-edit-title">${style.emoji} ${it.label}</div>
-      ${(() => { const L = it.category === 'nutrition' ? challengeNutritionLabels(it) : { full:'Hit it (100%)', ninety:'90%+', seventy:'70%+', below:'Below 70%' };
-        return `<div class="points-edit-row"><label>${L.full}</label><input type="number" value="${it.ptsFull}" oninput="challengeDraft.items[${i}].ptsFull=this.value"></div>
-      <div class="points-edit-row"><label>${L.ninety}</label><input type="number" value="${it.ptsNinety}" oninput="challengeDraft.items[${i}].ptsNinety=this.value"></div>
-      <div class="points-edit-row"><label>${L.seventy}</label><input type="number" value="${it.ptsSeventy}" oninput="challengeDraft.items[${i}].ptsSeventy=this.value"></div>
-      <div class="points-edit-row"><label>${L.below}</label><input type="number" value="${it.ptsBelow}" oninput="challengeDraft.items[${i}].ptsBelow=this.value"></div>`; })()}
-    </div>
-  `;
-}
 
 // ---- invite step ----
 function viewChallengeNewInvite(){
   return `
     <div class="wizard-head">
-      <div class="back-btn" onclick="render('challenge-new-points')">${chevron()}</div>
+      <div class="back-btn" onclick="render('challenge-new-review')">${chevron()}</div>
       <div>
         <div class="step-title">Who do you want to invite?</div>
         <div class="step-sub">Optional — you can invite more people after creating it too.</div>
@@ -7112,17 +7360,14 @@ async function saveChallengeAndFinish(){
   const itemRows = cd.items.map(it => ({
     challenge_id: chRow.id,
     category: clientCategoryToDb(it.category),
-    metric_type: clientMetricKeyToDb(it.category === 'nutrition' ? it.metricKey : it.category),
+    metric_type: clientMetricKeyToDb(it.metricKey),
     label: it.label,
     target_value: it.category === 'withhold' ? null : parseFloat(it.targetValue),
     unit: it.unit || null,
-    period_type: (it.category === 'nutrition' || it.category === 'withhold' || (it.category==='steps' && it.stepsMode==='daily')) ? 'daily' : clientPeriodToDb(it.periodLabel || 'week'),
+    period_type: clientPeriodToDb(it.periodLabel || 'day'),
     custom_period_days: it.periodLabel === 'custom' ? (parseInt(it.customDays) || null) : null,
     steps_mode: it.category === 'steps' ? (it.stepsMode || 'daily') : null,
-    pts_full: parseFloat(it.ptsFull) || 0,
-    pts_ninety: parseFloat(it.ptsNinety) || 0,
-    pts_seventy: parseFloat(it.ptsSeventy) || 0,
-    pts_below: parseFloat(it.ptsBelow) || 0
+    workout_types: (it.workoutTypes && it.workoutTypes.length) ? it.workoutTypes : null
   }));
   const { error: iErr } = await sbClient.from('challenge_items').insert(itemRows);
   if(iErr){ showToast("Couldn't save items — " + iErr.message); return; }
@@ -7170,6 +7415,7 @@ function viewChallengeDetail(){
 
     ${challengeLeaderboardCardHtml(ch, board)}
 
+    ${challengeHowPointsWorkHtml(true)}
     <div class="section-divider"></div>
 
     ${status.phase !== 'ended' ? `
@@ -7248,33 +7494,19 @@ function challengeItemRowHtml(ch, item, isCreator){
     </div>
   `;
 }
-function toggleEditChallengeItem(itemId){
-  editingChallengeItemId = editingChallengeItemId === itemId ? null : itemId;
-  render('challenge-manage');
-}
 function challengeItemEditFormHtml(item){
+  const ch = challengeOfItem(item.id);
   const targetField = item.category === 'withhold' ? '' : `
     <div class="field">
-      <label>Target${item.unit ? ' ('+item.unit+')' : ''}</label>
-      <input type="number" id="edit-item-target" value="${item.targetValue}">
-    </div>
-  `;
-  const pointsFields = item.category === 'withhold' ? `
-    <div class="points-edit-row"><label>Clean day</label><input type="number" id="edit-item-full" value="${item.ptsFull}"></div>
-    <div class="points-edit-row"><label>Slip</label><input type="number" id="edit-item-below" value="${item.ptsBelow}"></div>
-  ` : `
-    ${(() => { const L = item.category === 'nutrition' ? challengeNutritionLabels(item) : { full:'Hit it (100%)', ninety:'90%+', seventy:'70%+', below:'Below 70%' };
-      return `<div class="points-edit-row"><label>${L.full}</label><input type="number" id="edit-item-full" value="${item.ptsFull}"></div>
-    <div class="points-edit-row"><label>${L.ninety}</label><input type="number" id="edit-item-ninety" value="${item.ptsNinety}"></div>
-    <div class="points-edit-row"><label>${L.seventy}</label><input type="number" id="edit-item-seventy" value="${item.ptsSeventy}"></div>
-    <div class="points-edit-row"><label>${L.below}</label><input type="number" id="edit-item-below" value="${item.ptsBelow}"></div>`; })()}
-  `;
+      <label>${item.metricKey === 'workout' || item.category === 'custom' ? 'Times per ' + periodNounFor(item.periodLabel) : 'Target' + (item.unit ? ' (' + item.unit + ')' : '')}</label>
+      <input type="number" step="any" id="edit-item-target" value="${item.category === 'body' ? bodyToDisplay(item.metricKey, item.targetValue) : item.targetValue}">
+    </div>`;
   return `
     <div class="points-edit-card" style="border:1.5px solid var(--line);">
       <div class="points-edit-title">${itemEmoji(item)} ${item.label}</div>
       ${targetField}
-      ${pointsFields}
-      <div class="hint" style="margin:8px 0;">Changing the target or points rescores every day already logged, not just going forward.</div>
+      <div class="hint" style="margin:6px 0;">${ch ? challengeItemScoringLine(ch, item) : ''}</div>
+      <div class="hint" style="margin:8px 0;">Changing the target rescores every day already logged, and people whose goal no longer matches stop being linked.</div>
       <div class="btn-row">
         <button class="btn btn-ghost" style="flex:1;" onclick="editingChallengeItemId=null; render('challenge-manage');">Cancel</button>
         <button class="btn btn-ghost" style="flex:1; color:var(--danger);" onclick="confirmRemoveChallengeItem(${jsAttr(item.id)}, ${jsAttr(item.label)})">Remove item</button>
@@ -7284,25 +7516,26 @@ function challengeItemEditFormHtml(item){
   `;
 }
 async function saveChallengeItemEdit(itemId){
-  const ch = myChallenges.find(c => c.id === currentChallengeId);
-  const item = ch.items.find(it => it.id === itemId);
-  const update = {
-    pts_full: parseFloat(document.getElementById('edit-item-full').value) || 0,
-    pts_below: parseFloat(document.getElementById('edit-item-below').value) || 0
-  };
+  const item = findChallengeItem(itemId);
+  if(!item) return;
+  const update = {};
   if(item.category !== 'withhold'){
-    const targetInput = document.getElementById('edit-item-target');
-    const target = parseFloat(targetInput.value);
+    let target = parseFloat(document.getElementById('edit-item-target').value);
     if(!target || target <= 0){ showToast('Set a valid target'); return; }
+    if(item.category === 'body') target = bodyFromInput(item.metricKey, String(target));
     update.target_value = target;
-    update.pts_ninety = parseFloat(document.getElementById('edit-item-ninety').value) || 0;
-    update.pts_seventy = parseFloat(document.getElementById('edit-item-seventy').value) || 0;
   }
-  const { error } = await sbClient.from('challenge_items').update(update).eq('id', itemId);
-  if(error){ showToast("Couldn't save — " + error.message); return; }
+  if(Object.keys(update).length){
+    const { error } = await sbClient.from('challenge_items').update(update).eq('id', itemId);
+    if(error){ showToast("Couldn't save — " + error.message); return; }
+  }
   editingChallengeItemId = null;
   await loadChallenges();
   showToast('Saved');
+  render('challenge-manage');
+}
+function toggleEditChallengeItem(itemId){
+  editingChallengeItemId = editingChallengeItemId === itemId ? null : itemId;
   render('challenge-manage');
 }
 function confirmRemoveChallengeItem(itemId, label){
@@ -7441,67 +7674,6 @@ async function doDeleteChallenge(){
   await loadChallenges();
   showToast('Challenge deleted');
   render('profile');
-}
-function challengeItemLogBoxHtml(ch, item){
-  const myLogs = challengeItemUserLogs(ch, item, currentUser.id);
-  const today = todayKey();
-  const emoji = itemEmoji(item);
-  if(item.category === 'withhold'){
-    const slippedToday = myLogs.some(l => l.date === today && l.slipped);
-    return `
-      <div class="log-today-box">
-        <h4>${emoji} ${item.label}</h4>
-        ${slippedToday
-          ? `<div class="meta">You logged a slip today. Tomorrow's a fresh start.</div>`
-          : `<div class="meta" style="margin-bottom:10px;">Clean so far today.</div>
-             <button class="btn btn-ghost" onclick="logChallengeItemSlip(${jsAttr(ch.id)}, ${jsAttr(item.id)})">Log a slip today</button>`
-        }
-      </div>
-    `;
-  }
-  if(item.category === 'custom'){
-    const doneToday = myLogs.some(l => l.date === today);
-    return `
-      <div class="log-today-box">
-        <h4>${emoji} ${item.label}</h4>
-        ${doneToday ? `<div class="meta">✅ Logged for today.</div>` : `<button class="btn btn-primary btn-block" onclick="logChallengeItemCheckin(${jsAttr(ch.id)}, ${jsAttr(item.id)})">Log today's check-in</button>`}
-      </div>
-    `;
-  }
-  const todaySum = myLogs.filter(l=>l.date===today).reduce((s,l)=>s+(parseFloat(l.value)||0),0);
-  return `
-    <div class="log-today-box">
-      <h4>${emoji} ${item.label}${todaySum>0 ? ` — logged ${todaySum}${item.unit?' '+item.unit:''} so far` : ''}</h4>
-      <div class="log-today-row">
-        <input type="number" id="challenge-log-input-${item.id}" placeholder="${item.label}${item.unit ? ' ('+item.unit+')' : ''}">
-        <button class="btn btn-primary" onclick="logChallengeItemAmount(${jsAttr(ch.id)}, ${jsAttr(item.id)})">Log</button>
-      </div>
-    </div>
-  `;
-}
-async function logChallengeItemAmount(challengeId, itemId){
-  const input = document.getElementById('challenge-log-input-'+itemId);
-  const val = parseFloat(input.value);
-  if(!val || val <= 0){ showToast('Enter an amount first'); return; }
-  const { error } = await sbClient.from('challenge_logs').insert({ challenge_id: challengeId, challenge_item_id: itemId, user_id: currentUser.id, log_date: todayKey(), value: val });
-  if(error){ showToast("Couldn't log that — " + error.message); return; }
-  await loadChallenges();
-  showToast('Logged 🎉');
-  render('challenge-detail');
-}
-async function logChallengeItemCheckin(challengeId, itemId){
-  const { error } = await sbClient.from('challenge_logs').insert({ challenge_id: challengeId, challenge_item_id: itemId, user_id: currentUser.id, log_date: todayKey(), value: 1 });
-  if(error){ showToast("Couldn't log that — " + error.message); return; }
-  await loadChallenges();
-  showToast('Logged 🎉');
-  render('challenge-detail');
-}
-async function logChallengeItemSlip(challengeId, itemId){
-  const { error } = await sbClient.from('challenge_logs').insert({ challenge_id: challengeId, challenge_item_id: itemId, user_id: currentUser.id, log_date: todayKey(), slipped: true });
-  if(error){ showToast("Couldn't log that — " + error.message); return; }
-  await loadChallenges();
-  showToast('Logged — tomorrow is a fresh start');
-  render('challenge-detail');
 }
 function moreInvitesPanelHtml(){
   return `
