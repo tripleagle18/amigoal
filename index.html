@@ -1559,7 +1559,8 @@ function dbMetricToClient(mr, goalRow, metricAbsMap){
     originalValue: mr.target_value,
     enabled: mr.enabled,
     motivation: mr.motivation_mode_enabled,
-    abs
+    abs,
+    workoutTypes: Array.isArray(mr.workout_types) ? mr.workout_types : []
   };
   if(isAmountMeasure(mr.metric_type)){
     m.perPeriod = true;
@@ -2882,7 +2883,10 @@ function render(view, payload){
   const app = document.getElementById('app');
   if(view === 'dashboard') app.innerHTML = viewDashboard();
   else if(view === 'category') app.innerHTML = viewCategory();
+  else if(view === 'nutrition-ask') app.innerHTML = viewNutritionAsk();
   else if(view === 'nutrition-form') app.innerHTML = viewNutritionForm();
+  else if(view === 'water-ask') app.innerHTML = viewWaterAsk();
+  else if(view === 'water-calc') app.innerHTML = viewWaterCalc();
   else if(view === 'nutrition-results') app.innerHTML = viewNutritionResults();
   else if(view === 'steps-form') app.innerHTML = viewStepsForm();
   else if(view === 'water-form') app.innerHTML = viewWaterForm();
@@ -4030,7 +4034,7 @@ function viewCategory(){
     ` : ''}
     <div class="category-grid ${isFirstGoal ? 'tour-highlight' : ''}">
       ${catCardHtml("pickCategory('custom')", CATEGORY_ACCENT_HEX.custom, checkGlyph(), 'Custom', 'Anything else — "read every day," "call mom Sundays," your call.', 0.16)}
-      ${catCardHtml("pickCategory('nutrition')", CATEGORY_ACCENT_HEX.nutrition, targetGlyph(), 'Weight / Nutrition Goals', "We'll calculate your daily calories, protein, fat, and carbs using the current USDA intake guidelines.", 0.16)}
+      ${catCardHtml("pickCategory('nutrition')", CATEGORY_ACCENT_HEX.nutrition, targetGlyph(), 'Nutrition Goals', "Daily calories, protein, fat, and carbs — we can calculate them for you, or you can enter your own.", 0.16)}
       ${catCardHtml("pickCategory('water')", CATEGORY_ACCENT_HEX.water, '<span style="font-size:22px;">💧</span>', 'Water Goal', 'A daily water target on its own — separate from nutrition, with its own streak.', 0.16)}
       ${catCardHtml("pickGroup('activity')", CATEGORY_ACCENT_HEX.steps, stepsGlyph(), 'Steps & Activity', 'Steps, distance, exercise minutes, and workouts.', 0.16)}
       ${catCardHtml("pickGroup('body')", CATEGORY_ACCENT_HEX.body, '<span style="font-size:22px;">⚖️</span>', 'Body & Health', 'Weight, body fat, BMI, lean mass, and resting heart rate — with a chart toward your target.', 0.16)}
@@ -4094,6 +4098,7 @@ function pickMeasure(i){
   const it = GOAL_GROUPS[draft.group].items[i];
   draft.metrics = [];
   draft.workout = false;
+  draft.workoutTypes = []; draft.wtMode = 'any';
   if(it.workout){
     draft.category = 'custom'; draft.workout = true; draft.title = draft.title || 'Workouts';
     render('custom-form');
@@ -4108,9 +4113,10 @@ function pickMeasure(i){
 function pickCategory(cat){
   draft.category = cat;
   draft.workout = false; draft.group = null; draft.metrics = [];
-  if(cat === 'nutrition') render('nutrition-form');
+  draft.workoutTypes = []; draft.wtMode = 'any';
+  if(cat === 'nutrition') render('nutrition-ask');
   else if(cat === 'steps'){ draft.measure = 'steps'; render('steps-form'); }
-  else if(cat === 'water') render('water-form');
+  else if(cat === 'water') render('water-ask');
   else if(cat === 'withhold') render('withhold-form');
   else render('custom-form');
 }
@@ -4153,9 +4159,9 @@ let nutritionUnits = 'us'; // 'us' or 'metric'
 function viewNutritionForm(){
   return `
     <div class="wizard-head">
-      <div class="back-btn" onclick="wizardBack('category')">${chevron()}</div>
+      <div class="back-btn" onclick="wizardBack('nutrition-ask')">${chevron()}</div>
       <div>
-        <div class="step-title">Weight / Nutrition Goals</div>
+        <div class="step-title">Nutrition Goals</div>
         <div class="step-sub">A few questions to calculate your daily targets.</div>
       </div>
     </div>
@@ -4246,6 +4252,56 @@ function viewNutritionForm(){
       </div>
     </div>
   `;
+}
+
+// "Would you like help setting macro goals?" — yes goes to the calculator,
+// no goes straight to typing the targets in.
+function viewNutritionAsk(){
+  return `
+    <div class="wizard-head">
+      <div class="back-btn" onclick="render('category')">${chevron()}</div>
+      <div>
+        <div class="step-title">Nutrition Goals</div>
+        <div class="step-sub">Daily calories, protein, fat, and carbs.</div>
+      </div>
+    </div>
+    <div class="card" style="text-align:center; padding:28px 20px;">
+      <div style="font-size:42px;">🥗</div>
+      <h2 style="margin:10px 0 8px; font-size:21px; color:var(--navy);">Would you like help setting macro goals?</h2>
+      <p style="color:var(--muted); font-size:14px; line-height:1.5; margin:0 0 18px;">We can calculate calories, protein, fat, and carbs from your age, size, and activity using the 2023 USDA/NASEM Dietary Reference Intakes. Or skip it and enter your own numbers.</p>
+      <div class="btn-row" style="flex-direction:column; gap:10px;">
+        <button class="btn btn-primary btn-block" onclick="nutritionHelp(true)">Yes, help me set them</button>
+        <button class="btn btn-ghost btn-block" onclick="nutritionHelp(false)">No, I'll enter my own</button>
+      </div>
+    </div>
+  `;
+}
+function nutritionHelp(yes){
+  if(yes){ draft.manualNutrition = false; render('nutrition-form'); return; }
+  startManualNutrition();
+}
+function startManualNutrition(){
+  ['sex','age','activity','direction','pregnancy','heightFt','heightIn','weightLb','heightCm','weightKg','driResult','nutritionInputs'].forEach(k => { delete draft[k]; });
+  draft.manualNutrition = true;
+  draft.metrics = [
+    { key:'calories', label:'Calories', unit:'kcal', value:'', originalValue:null, enabled:true, motivation:false, abs:[] },
+    { key:'protein', label:'Protein', unit:'g', value:'', originalValue:null, enabled:true, motivation:false, abs:[] },
+    { key:'fat', label:'Fat', unit:'g', value:'', originalValue:null, enabled:true, motivation:false, abs:[] },
+    { key:'carbs', label:'Carbs', unit:'g', value:'', originalValue:null, enabled:true, motivation:false, abs:[] },
+    { key:'sugar', label:'Sugar limit', unit:'g', value:50, originalValue:50, enabled:false, motivation:false, abs:[] }
+  ];
+  render('nutrition-results');
+}
+function nutritionHasProfile(){
+  return !!(draft && draft.sex && draft.age && draft.activity && draft.direction);
+}
+function saveNutritionGoal(){
+  const on = draft.metrics.filter(m => m.enabled && m.key !== 'water');
+  if(!on.length){ showToast('Turn on at least one target'); return; }
+  const bad = on.find(m => !(parseFloat(m.value) > 0));
+  if(bad){ showToast('Enter a number for ' + bad.label.toLowerCase()); return; }
+  draft.metrics.forEach(m => { if(!m.enabled && !(parseFloat(m.value) > 0)) m.value = m.key === 'sugar' ? 50 : 0; });
+  saveGoalAndFinish('Nutrition Goals');
 }
 
 function setNutritionUnits(u){ nutritionUnits = u; render('nutrition-form'); }
@@ -4395,34 +4451,37 @@ function calculateAndContinue(){
 // ---------------------------------------------------------------------
 function viewNutritionResults(){
   const r = draft.driResult;
+  const manual = !r;
   return `
     <div class="wizard-head">
-      <div class="back-btn" onclick="wizardBack('nutrition-form')">${chevron()}</div>
+      <div class="back-btn" onclick="wizardBack('${manual ? 'nutrition-ask' : 'nutrition-form'}')">${chevron()}</div>
       <div>
         <div class="step-title">Your daily targets</div>
-        <div class="step-sub">Calculated from the 2023 USDA/NASEM Dietary Reference Intakes.</div>
+        <div class="step-sub">${manual ? 'Enter the numbers you want to hit each day.' : 'Calculated from the 2023 USDA/NASEM Dietary Reference Intakes.'}</div>
       </div>
     </div>
-    <div class="step-progress"><div class="seg done"></div><div class="seg done"></div></div>
+    ${manual ? '' : '<div class="step-progress"><div class="seg done"></div><div class="seg done"></div></div>'}
 
+    ${manual ? `
+    <div class="summary-note">
+      Type in your own daily targets. Toggle a metric off if you don't want to track it, and turn on
+      "AB support" for anything you want someone in your corner on.
+      ${draft.editingGoalId ? '' : `<br><a href="#" onclick="nutritionHelp(true); return false;" style="color:var(--navy); font-weight:600;">Want help? Use the macro calculator instead.</a>`}
+    </div>
+    ` : `
     <div class="summary-note">
       Based on your maintenance estimate of <strong>${r.maintenanceCalories} kcal/day</strong>,
       here's where we landed. Every number below is editable — adjust anything that doesn't feel right.
       Toggle a metric off if you don't want to track it, and turn on "AB support" for anything you want
       someone in your corner on.
     </div>
-
-    <div class="field">
-      <label>Also set a target weight? <span style="font-weight:400; color:var(--muted);">(optional — this is what makes it a "Weight" goal)</span></label>
-      <input type="number" placeholder="${nutritionUnits==='us' ? 'Target weight, lb' : 'Target weight, kg'}"
-        value="${draft.targetWeight||''}" oninput="draft.targetWeight=this.value">
-    </div>
+    `}
 
     ${tipCardHtml('motivation', "Each target below has its own \"Motivation mode\" toggle — turn it on to invite an Accountability Buddy for just that one, like water or protein. They'll only hear from us if you fall behind. Totally optional.")}
     ${draft.metrics.map((m, i) => m.key === 'water' ? '' : metricCardHtml(m, i)).join('')}
 
     <div class="btn-row">
-      <button class="btn btn-primary btn-block" onclick="saveGoalAndFinish('Weight / Nutrition Goals')">${saveGoalBtnLabel()}</button>
+      <button class="btn btn-primary btn-block" onclick="saveNutritionGoal()">${saveGoalBtnLabel()}</button>
     </div>
   `;
 }
@@ -4553,6 +4612,7 @@ function buildMetricRows(category, metrics){
       row.target_value = parseFloat(m.value) || 0;
       row.unit = m.unit;
     }
+    row.workout_types = (m.workoutTypes && m.workoutTypes.length && (metric_type === 'workout' || metric_type === 'exercise_minutes')) ? m.workoutTypes : null;
     return row;
   });
 }
@@ -4621,7 +4681,7 @@ async function saveGoalAndFinish(titleOverride){
       .upsert(metricRows, { onConflict: 'goal_id,metric_type' }).select();
     if(mErr){ showToast("Couldn't save metrics — " + mErr.message); return; }
 
-    if(category === 'nutrition'){
+    if(category === 'nutrition' && nutritionHasProfile()){
       const { error: npErr } = await sbClient.from('nutrition_profiles')
         .upsert(nutritionProfilePayload(goalId), { onConflict: 'goal_id' });
       if(npErr){ showToast("Couldn't save nutrition details — " + npErr.message); return; }
@@ -4646,7 +4706,7 @@ async function saveGoalAndFinish(titleOverride){
   const { data: savedMetrics, error: mErr } = await sbClient.from('goal_metrics').insert(metricRows).select();
   if(mErr){ showToast("Couldn't save metrics — " + mErr.message); return; }
 
-  if(category === 'nutrition'){
+  if(category === 'nutrition' && nutritionHasProfile()){
     const { error: npErr } = await sbClient.from('nutrition_profiles').insert(nutritionProfilePayload(goalRow.id));
     if(npErr){ showToast("Couldn't save nutrition details — " + npErr.message); return; }
   }
@@ -4703,15 +4763,17 @@ function editGoal(id){
   draft.editingGoalId = id;
 
   if(g.category === 'nutrition'){
-    if(!clone.nutritionInputs){
-      showToast("Couldn't load this goal's details — try refreshing");
-      draft = null;
-      return;
-    }
-    nutritionUnits = clone.nutritionInputs.units;
     if(!draft.metrics.some(x => x.key === 'sugar')){
       draft.metrics.push({ key:'sugar', label:'Sugar limit', unit:'g', value: 50, originalValue: 50, enabled:false, motivation:false, abs:[] });
     }
+    if(!clone.nutritionInputs){
+      // Typed-in targets (no calculator profile) — edit the numbers directly.
+      draft.manualNutrition = true;
+      draft.driResult = null;
+      render('nutrition-results');
+      return;
+    }
+    nutritionUnits = clone.nutritionInputs.units;
     Object.assign(draft, clone.nutritionInputs);
     draft.driResult = calculateDRI(draft);
     render('nutrition-results');
@@ -4728,11 +4790,15 @@ function editGoal(id){
     draft.period = clone.metrics[0].periodLabel;
     draft.customDays = clone.metrics[0].customDays;
     draft.stepsMode = clone.metrics[0].stepsMode;
+    draft.workoutTypes = (clone.metrics[0].workoutTypes || []).slice();
+    draft.wtMode = draft.workoutTypes.length ? 'some' : 'any';
     render('steps-form');
   } else if(g.category === 'custom'){
     draft.workout = clone.metrics[0].key === 'workout';
     draft.period = clone.metrics[0].periodLabel;
     draft.customDays = clone.metrics[0].customDays;
+    draft.workoutTypes = (clone.metrics[0].workoutTypes || []).slice();
+    draft.wtMode = draft.workoutTypes.length ? 'some' : 'any';
     render('custom-form');
   } else if(g.category === 'withhold'){
     draft.period = clone.metrics[0].periodLabel;
@@ -4767,6 +4833,124 @@ function saveGoalBtnLabel(){
 // ---------------------------------------------------------------------
 // STEP: WATER GOAL — its own goal type (not part of nutrition)
 // ---------------------------------------------------------------------
+// "Would you like help setting a water goal?" — yes goes to a calculator
+// built on the National Academies adequate intakes; no goes to a plain box.
+function viewWaterAsk(){
+  return `
+    <div class="wizard-head">
+      <div class="back-btn" onclick="render('category')">${chevron()}</div>
+      <div>
+        <div class="step-title">Water Goal</div>
+        <div class="step-sub">One daily target — logged on its own.</div>
+      </div>
+    </div>
+    <div class="card" style="text-align:center; padding:28px 20px;">
+      <div style="font-size:42px;">💧</div>
+      <h2 style="margin:10px 0 8px; font-size:21px; color:var(--navy);">Would you like help setting your water goal?</h2>
+      <p style="color:var(--muted); font-size:14px; line-height:1.5; margin:0 0 18px;">We can suggest a daily target using the National Academies' hydration guidelines, adjusted for pregnancy or breastfeeding and for exercise. Or skip it and enter your own number.</p>
+      <div class="btn-row" style="flex-direction:column; gap:10px;">
+        <button class="btn btn-primary btn-block" onclick="waterHelp(true)">Yes, help me set it</button>
+        <button class="btn btn-ghost btn-block" onclick="waterHelp(false)">No, I'll enter my own</button>
+      </div>
+    </div>
+  `;
+}
+function waterHelp(yes){
+  if(yes){ render('water-calc'); return; }
+  draft.metrics = [];
+  render('water-form');
+}
+// Evidence base: National Academies (IOM) 2004 Dietary Reference Intakes for
+// Water. Adequate Intake for *drinks* (all beverages incl. drinking water;
+// the other ~20% of total water comes from food): men 19+ 3.0 L, women 19+
+// 2.2 L, pregnancy 2.3 L, lactation 3.1 L. Those AIs cover sedentary-to-
+// moderately-active people in temperate climates. Exercise add-on: ACSM /
+// NATA fluid-replacement guidance (individual sweat rates ~0.5-2+ L/h;
+// practical drinking of ~150-300 mL every 15-20 min of exercise) — we add
+// 12 fl oz (about 350 mL) per 30 minutes of exercise, the low-to-middle of
+// that range, since people typically replace only part of sweat losses.
+const WATER_BASE_L = { male:3.0, female:2.2, pregnant:2.3, lactating:3.1 };
+function waterCalcGroup(){
+  if(draft.waterSex === 'male') return 'male';
+  if(draft.waterSex === 'female'){
+    if(draft.waterPreg === 'pregnant') return 'pregnant';
+    if(draft.waterPreg === 'lactating') return 'lactating';
+    return 'female';
+  }
+  return null;
+}
+function calcWaterTarget(){
+  const grp = waterCalcGroup();
+  if(!grp || draft.waterEx === undefined || draft.waterEx === null) return null;
+  const baseOz = Math.round(WATER_BASE_L[grp] * 33.814);
+  const exOz = Math.round((draft.waterEx / 30) * 12);
+  return { grp, baseOz, exOz, total: baseOz + exOz };
+}
+const WATER_GROUP_LABEL = { male:'men 19+', female:'women 19+', pregnant:'pregnancy', lactating:'breastfeeding' };
+function viewWaterCalc(){
+  const r = calcWaterTarget();
+  const ex = draft.waterEx;
+  return `
+    <div class="wizard-head">
+      <div class="back-btn" onclick="render('water-ask')">${chevron()}</div>
+      <div>
+        <div class="step-title">Water calculator</div>
+        <div class="step-sub">Two quick questions.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="field">
+        <label>Sex</label>
+        <div class="pill-group">
+          <button class="pill ${draft.waterSex==='female'?'active':''}" onclick="setWaterCalc('waterSex','female')">Female</button>
+          <button class="pill ${draft.waterSex==='male'?'active':''}" onclick="setWaterCalc('waterSex','male')">Male</button>
+        </div>
+      </div>
+      ${draft.waterSex === 'female' ? `
+        <div class="field">
+          <label>Pregnancy / breastfeeding</label>
+          <select onchange="setWaterCalc('waterPreg', this.value)">
+            <option value="none" ${(!draft.waterPreg||draft.waterPreg==='none')?'selected':''}>Neither</option>
+            <option value="pregnant" ${draft.waterPreg==='pregnant'?'selected':''}>Pregnant</option>
+            <option value="lactating" ${draft.waterPreg==='lactating'?'selected':''}>Breastfeeding</option>
+          </select>
+        </div>` : ''}
+      <div class="field">
+        <label>Typical exercise on an active day</label>
+        <div class="pill-group">
+          ${[[0,'None'],[30,'About 30 min'],[60,'About 60 min'],[90,'90+ min']].map(o => `
+            <button class="pill ${ex===o[0]?'active':''}" onclick="setWaterCalc('waterEx', ${o[0]})">${o[1]}</button>`).join('')}
+        </div>
+      </div>
+    </div>
+    ${r ? `
+    <div class="card" style="text-align:center;">
+      <div style="font-size:13px; color:var(--muted); font-weight:600; letter-spacing:.04em;">SUGGESTED DAILY TARGET</div>
+      <div style="font-size:44px; font-weight:800; color:var(--navy); line-height:1.1; margin:6px 0;">${r.total} <span style="font-size:18px; font-weight:600;">fl oz</span></div>
+      <div style="font-size:13px; color:var(--muted);">about ${(r.total/8).toFixed(1).replace(/\.0$/,'')} cups · ${(r.total*0.0295735).toFixed(1)} L</div>
+      <div style="text-align:left; font-size:13.5px; line-height:1.55; margin-top:14px;">
+        <div style="display:flex; justify-content:space-between; padding:6px 0; border-top:1px solid var(--line);"><span>Baseline for ${WATER_GROUP_LABEL[r.grp]}</span><b>${r.baseOz} fl oz</b></div>
+        <div style="display:flex; justify-content:space-between; padding:6px 0; border-top:1px solid var(--line);"><span>Exercise (12 fl oz per 30 min)</span><b>+${r.exOz} fl oz</b></div>
+      </div>
+      <div class="btn-row" style="margin-top:14px;">
+        <button class="btn btn-primary btn-block" onclick="useWaterTarget(${r.total})">Use ${r.total} fl oz</button>
+      </div>
+      <div style="font-size:12px; color:var(--muted); line-height:1.5; margin-top:12px; text-align:left;">
+        Baseline is the National Academies' Adequate Intake for <em>total drinks</em> (water, coffee, tea, milk, juice and so on — the other ~20% of your water comes from food). It's meant for healthy adults in a temperate climate; hot weather, heavy sweating, or illness can raise needs, so nudge it up if that's you. Thirst is a reliable guide for most people. If you have kidney, heart, or other conditions that affect fluids, or a provider has given you a fluid limit, follow their advice instead. Not medical advice.
+      </div>
+    </div>` : ''}
+  `;
+}
+function setWaterCalc(key, val){
+  draft[key] = val;
+  if(key === 'waterSex' && val === 'male') draft.waterPreg = 'none';
+  render('water-calc');
+}
+function useWaterTarget(oz){
+  draft.metrics = [{ key:'water', label:'Water', unit:'fl oz', value: oz, enabled:true, motivation:false, abs:[], perPeriod:true, periodLabel:'day' }];
+  render('water-form');
+}
+
 function viewWaterForm(){
   if(!draft.metrics.length){
     const legacy = (primaryNutritionGoal() || { metrics: [] }).metrics.find(x => x.key === 'water');
@@ -4776,7 +4960,7 @@ function viewWaterForm(){
   m.periodLabel = 'day';
   return `
     <div class="wizard-head">
-      <div class="back-btn" onclick="wizardBack('category')">${chevron()}</div>
+      <div class="back-btn" onclick="wizardBack('water-ask')">${chevron()}</div>
       <div>
         <div class="step-title">Water Goal</div>
         <div class="step-sub">One daily target — logged on its own.</div>
@@ -4786,7 +4970,7 @@ function viewWaterForm(){
       <div class="field">
         <label>Daily water target (fl oz)</label>
         <input type="number" min="1" placeholder="e.g. 100" value="${m.value}" oninput="draft.metrics[0].value=this.value">
-        <div class="hint">A day counts when you land between 93% and 160% of your target.</div>
+        <div class="hint">A day counts when you land between 93% and 160% of your target.${draft.editingGoalId ? '' : ` <a href="#" onclick="render('water-calc'); return false;" style="color:var(--navy); font-weight:600;">Want help? Use the water calculator.</a>`}</div>
       </div>
       ${motivationBlockHtml(0)}
       <div class="btn-row">
@@ -5010,6 +5194,8 @@ function viewStepsForm(){
         </div>
       ` : ''}
 
+      ${m.key === 'exercise_minutes' ? workoutTypePickerHtml("Any exercise", "Counts all your exercise — in Apple Health this is the brisk-activity minutes from your Exercise ring.") : ''}
+
       ${draft.period ? `
         <div class="field">
           <label>Are you trying to hit an overall total for the period, or a target every day within it?</label>
@@ -5029,7 +5215,7 @@ function viewStepsForm(){
       ${draft.period ? motivationBlockHtml(0) : ''}
 
       <div class="btn-row">
-        <button class="btn btn-primary btn-block" onclick="draft.metrics[0].periodLabel=draft.period; draft.metrics[0].customDays=draft.customDays; draft.metrics[0].stepsMode=draft.stepsMode; saveGoalAndFinish('${ai.title}')" ${stepsFormValid()?'':'disabled'}>${saveGoalBtnLabel()}</button>
+        <button class="btn btn-primary btn-block" id="wt-save-gate" onclick="finishStepsGoal('${ai.title}')" ${stepsFormValid()?'':'disabled'}>${saveGoalBtnLabel()}</button>
       </div>
     </div>
   `;
@@ -5041,7 +5227,21 @@ function stepsModeDesc(){
   if(draft.stepsMode==='daily') return 'We check in daily — every day needs to hit the target on its own.';
   return 'Pick whichever matches how you actually think about the goal.';
 }
+function finishStepsGoal(defaultTitle){
+  const m = draft.metrics[0];
+  m.periodLabel = draft.period; m.customDays = draft.customDays; m.stepsMode = draft.stepsMode;
+  let title = defaultTitle;
+  if(m.key === 'exercise_minutes'){
+    m.workoutTypes = draft.wtMode === 'some' ? (draft.workoutTypes || []).slice() : [];
+    if(m.workoutTypes.length === 1) title = workoutTypeLabel(m.workoutTypes[0]) + ' Minutes';
+    else if(m.workoutTypes.length > 1) title = 'Workout Minutes';
+  } else {
+    m.workoutTypes = [];
+  }
+  saveGoalAndFinish(title);
+}
 function stepsFormValid(){
+  if(draft.metrics[0].key === 'exercise_minutes' && !wtFormOk()) return false;
   if(!draft.period) return false;
   if(draft.period==='custom' && !draft.customDays) return false;
   if(!draft.stepsMode) return false;
@@ -5061,7 +5261,7 @@ function viewCustomForm(){
       <div class="back-btn" onclick="wizardBack(draft.workout ? 'category-group' : 'category')">${chevron()}</div>
       <div>
         <div class="step-title">${draft.workout ? 'Workout Goal' : 'Custom Goal'}</div>
-        <div class="step-sub">${draft.workout ? "Each workout you log (type, minutes, calories) counts toward your goal." : "Anything you're trying to build a habit around."}</div>
+        <div class="step-sub">${draft.workout ? "Each matching workout counts toward your goal — logged by hand now, or pulled from Apple Health later." : "Anything you're trying to build a habit around."}</div>
       </div>
     </div>
 
@@ -5088,6 +5288,8 @@ function viewCustomForm(){
         </div>
       ` : ''}
 
+      ${draft.workout ? workoutTypePickerHtml('Any workout', 'Every workout you log counts toward this goal.') : ''}
+
       ${draft.period ? `
         <div class="field">
           <label>${draft.workout ? 'How many workouts' : 'How many times'} per ${periodNoun()}?</label>
@@ -5099,7 +5301,7 @@ function viewCustomForm(){
       ${draft.period ? motivationBlockHtml(0) : ''}
 
       <div class="btn-row">
-        <button class="btn btn-primary btn-block" onclick="finishCustomGoal()" ${customFormValid()?'':'disabled'}>${saveGoalBtnLabel()}</button>
+        <button class="btn btn-primary btn-block" id="wt-save-gate" onclick="finishCustomGoal()" ${customFormValid()?'':'disabled'}>${saveGoalBtnLabel()}</button>
       </div>
     </div>
   `;
@@ -5114,6 +5316,7 @@ function customFreqNote(){
   return `Since that's more than once per ${periodNoun()}, we'll check in every day during the ${periodNoun()} — you can mark it done as soon as you've done it, no need to wait.`;
 }
 function customFormValid(){
+  if(draft.workout && !wtFormOk()) return false;
   if(!draft.title) return false;
   if(!draft.period) return false;
   if(draft.period==='custom' && !draft.customDays) return false;
@@ -5121,6 +5324,7 @@ function customFormValid(){
   return true;
 }
 function finishCustomGoal(){
+  draft.metrics[0].workoutTypes = (draft.workout && draft.wtMode === 'some') ? (draft.workoutTypes || []).slice() : [];
   draft.metrics[0].unit = 'x / ' + periodNoun();
   draft.metrics[0].periodLabel = draft.period;
   draft.metrics[0].customDays = draft.customDays;
@@ -5495,6 +5699,9 @@ function stepsLogCardHtml(g, hideTitle){
       ${miniMetricRowHtml(`${ai.label} ${periodWord}`, total, target, ai.unit, 'steps', stepsStreak(g))}
       <div class="log-tool">
         <div class="log-tool-head"><span class="name">${ai.emoji} ${ai.verb} for ${dayLabel(d).toLowerCase()}</span></div>
+        ${(m.key === 'exercise_minutes' && goalWorkoutTypes(g).length) ? `
+          <div class="log-goal-sub" style="margin-bottom:6px;">Counts: ${workoutTypesSummary(goalWorkoutTypes(g))}</div>
+          <select id="steps-type-${g.id}" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-size:14px; margin-bottom:8px;">${goalWorkoutTypes(g).map(id => `<option value="${id}">${workoutTypeLabel(id)}</option>`).join('')}</select>` : ''}
         <div class="steps-input-row">
           <input type="number" min="0" step="any" id="steps-input-${g.id}" placeholder="${ai.ph}">
           <button class="btn btn-primary" style="padding:11px 18px; font-size:14px;" onclick="logSteps('${g.id}')">Add</button>
@@ -5510,13 +5717,16 @@ async function logSteps(goalId){
   if(!val || val <= 0){ showToast('Enter an amount first'); return; }
   const m = g.metrics[0];
   const ai = amountInfo(g);
-  const { data, error } = await sbClient.from('goal_metric_logs').insert({
-    goal_metric_id: m.id, log_date: currentLogDate, value: val
-  }).select().single();
+  const typeSel = document.getElementById('steps-type-'+goalId);
+  const wtype = typeSel ? typeSel.value : null;
+  const row = { goal_metric_id: m.id, log_date: currentLogDate, value: val };
+  if(wtype) row.details = { type: wtype };
+  const { data, error } = await sbClient.from('goal_metric_logs').insert(row).select().single();
   if(error){ showToast("Couldn't log that — " + error.message); return; }
   g.stepsLog.push({ id: data.id, date: data.log_date, value: data.value, loggedAt: new Date(data.logged_at).getTime() });
   checkStepsCelebration(g);
-  showToast(`+${val} ${ai.unit} logged`);
+  const shared = wtype ? await fanOutWorkout(goalId, wtype, val, 0) : 0;
+  showToast(shared ? `+${val} ${ai.unit} logged (also counted toward ${shared} other goal${shared>1?'s':''})` : `+${val} ${ai.unit} logged`);
   openGoalStatsModal(goalId);
 }
 // Streak milestones only need one guard key per goal (not per day/period)
@@ -5542,7 +5752,108 @@ function checkStepsCelebration(g){
 // ---------------------------------------------------------------------
 // CUSTOM GOAL LOGGING
 // ---------------------------------------------------------------------
-const WORKOUT_TYPES = ['Walk','Run','Strength','Cycling','Swim','Yoga','HIIT','Sports','Other'];
+// Apple Health's workout activity types (HKWorkoutActivityType), labelled the
+// way the Health app shows them. A goal stores the ids of the types that count
+// toward it; an empty list means "any workout".
+const APPLE_WORKOUT_TYPES = [
+  ['americanFootball','American Football'],['archery','Archery'],['australianFootball','Australian Football'],['badminton','Badminton'],['barre','Barre'],['baseball','Baseball'],['basketball','Basketball'],['bowling','Bowling'],['boxing','Boxing'],['cardioDance','Cardio Dance'],['climbing','Climbing'],['cooldown','Cooldown'],['coreTraining','Core Training'],['cricket','Cricket'],['crossCountrySkiing','Cross Country Skiing'],['crossTraining','Cross Training'],['curling','Curling'],['cycling','Cycling'],['discSports','Disc Sports'],['downhillSkiing','Downhill Skiing'],['elliptical','Elliptical'],['equestrianSports','Equestrian Sports'],['fencing','Fencing'],['fishing','Fishing'],['fitnessGaming','Fitness Gaming'],['flexibility','Flexibility'],['functionalStrengthTraining','Functional Strength Training'],['golf','Golf'],['gymnastics','Gymnastics'],['handball','Handball'],['handCycling','Hand Cycling'],['highIntensityIntervalTraining','HIIT'],['hiking','Hiking'],['hockey','Hockey'],['hunting','Hunting'],['jumpRope','Jump Rope'],['kickboxing','Kickboxing'],['lacrosse','Lacrosse'],['martialArts','Martial Arts'],['mindAndBody','Mind and Body'],['mixedCardio','Mixed Cardio'],['paddleSports','Paddle Sports'],['pickleball','Pickleball'],['pilates','Pilates'],['play','Play'],['preparationAndRecovery','Preparation and Recovery'],['racquetball','Racquetball'],['rowing','Rowing'],['rugby','Rugby'],['running','Running'],['sailing','Sailing'],['skatingSports','Skating Sports'],['snowboarding','Snowboarding'],['snowSports','Snow Sports'],['soccer','Soccer'],['socialDance','Social Dance'],['softball','Softball'],['squash','Squash'],['stairClimbing','Stair Climbing'],['stepTraining','Step Training'],['surfingSports','Surfing Sports'],['swimming','Swimming'],['tableTennis','Table Tennis'],['taiChi','Tai Chi'],['tennis','Tennis'],['trackAndField','Track and Field'],['traditionalStrengthTraining','Traditional Strength Training'],['volleyball','Volleyball'],['walking','Walking'],['waterFitness','Water Fitness'],['waterPolo','Water Polo'],['waterSports','Water Sports'],['wheelchairRunPace','Wheelchair Run Pace'],['wheelchairWalkPace','Wheelchair Walk Pace'],['wrestling','Wrestling'],['yoga','Yoga'],['other','Other']
+];
+const WORKOUT_TYPE_LABEL = Object.fromEntries(APPLE_WORKOUT_TYPES);
+const WORKOUT_SHORTCUTS = [
+  { label:'Strength', ids:['traditionalStrengthTraining','functionalStrengthTraining'] },
+  { label:'Walking', ids:['walking'] },
+  { label:'Running', ids:['running'] },
+  { label:'Cycling', ids:['cycling'] },
+  { label:'Swimming', ids:['swimming'] }
+];
+// Workouts logged before the type list existed stored a short name.
+const LEGACY_WORKOUT_MAP = { Walk:'walking', Run:'running', Strength:'traditionalStrengthTraining', Cycling:'cycling', Swim:'swimming', Yoga:'yoga', HIIT:'highIntensityIntervalTraining', Sports:'other', Other:'other' };
+function workoutTypeId(t){ return LEGACY_WORKOUT_MAP[t] || t; }
+function workoutTypeLabel(t){ return WORKOUT_TYPE_LABEL[workoutTypeId(t)] || t || 'Workout'; }
+function workoutTypeCounts(types, t){
+  if(!types || !types.length) return true;
+  return types.includes(workoutTypeId(t));
+}
+function goalWorkoutTypes(g){
+  const m = g && g.metrics && g.metrics[0];
+  return (m && Array.isArray(m.workoutTypes)) ? m.workoutTypes : [];
+}
+function workoutTypesSummary(types){
+  if(!types || !types.length) return 'Any workout';
+  const names = types.map(workoutTypeLabel);
+  return names.length > 3 ? names.slice(0,3).join(', ') + ' +' + (names.length - 3) + ' more' : names.join(', ');
+}
+
+// --- "Which workouts count?" picker (used by the Workouts goal form and
+// the Exercise Minutes form). State lives in draft.wtMode ('any'|'some')
+// and draft.workoutTypes (array of ids).
+function wtRerender(){ render(draft.workout ? 'custom-form' : 'steps-form'); }
+function setWtMode(mode){
+  draft.wtMode = mode;
+  if(mode === 'some' && !(draft.workoutTypes && draft.workoutTypes.length)) draft.workoutTypes = [];
+  wtRerender();
+}
+function toggleWtType(id){
+  draft.workoutTypes = draft.workoutTypes || [];
+  const i = draft.workoutTypes.indexOf(id);
+  if(i >= 0) draft.workoutTypes.splice(i, 1); else draft.workoutTypes.push(id);
+  const el = document.getElementById('wt-summary');
+  if(el) el.textContent = draft.workoutTypes.length ? 'Counts: ' + workoutTypesSummary(draft.workoutTypes) : 'Pick at least one type.';
+  document.querySelectorAll('.wt-chip').forEach(b => {
+    const ids = b.getAttribute('data-ids').split(',');
+    b.classList.toggle('active', ids.every(x => draft.workoutTypes.includes(x)));
+  });
+  const saveBtn = document.getElementById('wt-save-gate');
+  if(saveBtn) saveBtn.disabled = !wtFormOk();
+}
+function applyWtShortcut(idx){
+  const ids = WORKOUT_SHORTCUTS[idx].ids;
+  draft.workoutTypes = draft.workoutTypes || [];
+  const allOn = ids.every(x => draft.workoutTypes.includes(x));
+  if(allOn) draft.workoutTypes = draft.workoutTypes.filter(x => !ids.includes(x));
+  else ids.forEach(x => { if(!draft.workoutTypes.includes(x)) draft.workoutTypes.push(x); });
+  wtRerender();
+}
+function filterWtTypes(q){
+  q = (q || '').trim().toLowerCase();
+  document.querySelectorAll('.wt-row').forEach(r => {
+    r.style.display = (!q || r.getAttribute('data-name').indexOf(q) >= 0) ? 'flex' : 'none';
+  });
+}
+function wtFormOk(){
+  return draft.wtMode !== 'some' || (draft.workoutTypes && draft.workoutTypes.length > 0);
+}
+function workoutTypePickerHtml(anyTitle, anyDesc){
+  const sel = draft.workoutTypes || [];
+  const mode = draft.wtMode || 'any';
+  const sorted = APPLE_WORKOUT_TYPES.slice().sort((a,b) => a[1].localeCompare(b[1]));
+  return `
+    <div class="field">
+      <label>Which workouts count?</label>
+      <div class="pill-group">
+        <button class="pill ${mode==='any'?'active':''}" onclick="setWtMode('any')">${anyTitle}</button>
+        <button class="pill ${mode==='some'?'active':''}" onclick="setWtMode('some')">Only certain types</button>
+      </div>
+      <div class="pill-desc">${mode==='any' ? anyDesc : 'Pick the Apple Health workout types that count. Anything else is ignored for this goal.'}</div>
+      ${mode==='some' ? `
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 8px;">
+          ${WORKOUT_SHORTCUTS.map((sc, i) => `<button class="pill wt-chip ${sc.ids.every(x => sel.includes(x))?'active':''}" data-ids="${sc.ids.join(',')}" onclick="applyWtShortcut(${i})">${sc.label}</button>`).join('')}
+        </div>
+        <input type="text" placeholder="Search workout types" oninput="filterWtTypes(this.value)" style="margin-bottom:8px;">
+        <div style="max-height:260px; overflow:auto; border:1.5px solid var(--line); border-radius:10px;">
+          ${sorted.map(t => `
+            <label class="wt-row" data-name="${t[1].toLowerCase()}" style="display:flex; gap:10px; align-items:center; padding:10px 12px; border-bottom:1px solid var(--line); font-size:14px; cursor:pointer;">
+              <input type="checkbox" style="width:auto; margin:0;" ${sel.includes(t[0])?'checked':''} onchange="toggleWtType('${t[0]}')"> ${t[1]}
+            </label>`).join('')}
+        </div>
+        <div class="hint" id="wt-summary">${sel.length ? 'Counts: ' + workoutTypesSummary(sel) : 'Pick at least one type.'}</div>
+        <div class="hint">Some apps save workouts as "Other" — tick it if yours does.</div>
+      ` : ''}
+    </div>
+  `;
+}
+
+const WORKOUT_TYPES = ['Walk','Run','Strength','Cycling','Swim','Yoga','HIIT','Sports','Other']; // legacy short names
 function workoutLogCardHtml(g, hideTitle){
   const m = g.metrics[0];
   const d = currentLogDate;
@@ -5552,15 +5863,18 @@ function workoutLogCardHtml(g, hideTitle){
   const periodWord = m.periodLabel === 'day' ? 'today' : m.periodLabel === 'week' ? 'this week' : m.periodLabel === 'month' ? 'this month' : 'this period';
   const streak = customStreak(g);
   const recent = [...(g.customLog||[])].sort((a,b) => a.date === b.date ? b.loggedAt - a.loggedAt : (a.date < b.date ? 1 : -1)).slice(0, 5);
+  const allowed = goalWorkoutTypes(g);
+  const typeOptions = (allowed.length ? allowed.map(id => [id, workoutTypeLabel(id)]) : APPLE_WORKOUT_TYPES.slice().sort((a,b) => a[1].localeCompare(b[1])));
   return `
     <div class="log-goal-card">
       ${hideTitle ? '' : `<h2>${g.title}</h2>`}
       <div class="custom-progress-text">${count} of ${target} ${periodWord}</div>
+      ${allowed.length ? `<div class="log-goal-sub">Counts: ${workoutTypesSummary(allowed)}</div>` : ''}
       ${streak > 0 ? `<div class="mini-metric-streak" style="color:${streakColor(streak)}; margin-bottom:10px;">${streak} ${streakLabel(streak, m.periodLabel)}</div>` : ''}
       <div class="log-tool">
         <div class="log-tool-head"><span class="name">🏋️ Log a workout for ${dayLabel(d).toLowerCase()}</span></div>
         <div class="manual-entry-grid">
-          <div class="me-field"><label>TYPE</label><select id="wk-type-${g.id}" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-size:14px;">${WORKOUT_TYPES.map(t => `<option>${t}</option>`).join('')}</select></div>
+          <div class="me-field"><label>TYPE</label><select id="wk-type-${g.id}" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid var(--line); font-size:14px;">${typeOptions.map(t => `<option value="${t[0]}">${t[1]}</option>`).join('')}</select></div>
           <div class="me-field"><label>MINUTES</label><input type="number" min="0" id="wk-min-${g.id}" placeholder="30"></div>
           <div class="me-field"><label>CALORIES (optional)</label><input type="number" min="0" id="wk-cal-${g.id}" placeholder="250"></div>
         </div>
@@ -5568,7 +5882,7 @@ function workoutLogCardHtml(g, hideTitle){
           <button class="btn btn-primary btn-block" onclick="logWorkout('${g.id}')">Log workout</button>
         </div>
       </div>
-      ${recent.length ? `<div style="margin-top:12px; font-size:13px;">${recent.map(r => `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-top:1px solid var(--line);"><span>${r.date} · ${r.type || 'Workout'}</span><b>${r.minutes ? r.minutes + ' min' : ''}${r.calories ? ' · ' + r.calories + ' cal' : ''}</b></div>`).join('')}</div>` : ''}
+      ${recent.length ? `<div style="margin-top:12px; font-size:13px;">${recent.map(r => `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-top:1px solid var(--line);"><span>${r.date} · ${workoutTypeLabel(r.type)}</span><b>${r.minutes ? r.minutes + ' min' : ''}${r.calories ? ' · ' + r.calories + ' cal' : ''}</b></div>`).join('')}</div>` : ''}
     </div>
   `;
 }
@@ -5584,8 +5898,41 @@ async function logWorkout(goalId){
   if(error){ showToast("Couldn't log that — " + error.message); return; }
   g.customLog.push({ id: data.id, date: data.log_date, loggedAt: new Date(data.logged_at).getTime(), minutes: data.value, type, calories });
   checkCustomCelebration(g);
-  showToast('Workout logged 💪');
+  const shared = await fanOutWorkout(goalId, type, minutes, calories);
+  showToast(shared ? `Workout logged 💪 (also counted toward ${shared} other goal${shared>1?'s':''})` : 'Workout logged 💪');
   openGoalStatsModal(goalId);
+}
+// A logged workout counts toward every goal whose "which workouts count?"
+// list includes its type: other Workout goals (+1 workout) and typed Exercise
+// Minutes goals (+minutes). Returns how many other goals it was added to.
+// (Once Apple Health sync exists, this matching happens on the synced
+// workouts instead.)
+async function fanOutWorkout(originGoalId, type, minutes, calories){
+  let n = 0;
+  for(const g2 of goals){
+    if(g2.id === originGoalId) continue;
+    const m2 = g2.metrics && g2.metrics[0];
+    if(!m2) continue;
+    const types = m2.workoutTypes || [];
+    try{
+      if(m2.key === 'workout' && workoutTypeCounts(types, type)){
+        const { data, error } = await sbClient.from('goal_metric_logs').insert({
+          goal_metric_id: m2.id, log_date: currentLogDate, completed: true, value: minutes || null, details: { type, calories, shared: true }
+        }).select().single();
+        if(error) continue;
+        g2.customLog.push({ id: data.id, date: data.log_date, loggedAt: new Date(data.logged_at).getTime(), minutes: data.value, type, calories });
+        n++;
+      } else if(m2.key === 'exercise_minutes' && types.length && minutes > 0 && workoutTypeCounts(types, type)){
+        const { data, error } = await sbClient.from('goal_metric_logs').insert({
+          goal_metric_id: m2.id, log_date: currentLogDate, value: minutes, details: { type, shared: true }
+        }).select().single();
+        if(error) continue;
+        g2.stepsLog.push({ id: data.id, date: data.log_date, value: data.value, loggedAt: new Date(data.logged_at).getTime() });
+        n++;
+      }
+    }catch(e){}
+  }
+  return n;
 }
 function customLogCardHtml(g, hideTitle){
   if(g.metrics[0].key === 'workout') return workoutLogCardHtml(g, hideTitle);
@@ -5712,7 +6059,7 @@ function editUsername(){
   });
 }
 
-const CATEGORY_LABEL = { nutrition: 'Weight / Nutrition', body: 'Body & Health', water: 'Water', steps: 'Steps', withhold: 'Withhold / Abstain', custom: 'Custom' };
+const CATEGORY_LABEL = { nutrition: 'Nutrition', body: 'Body & Health', water: 'Water', steps: 'Steps', withhold: 'Withhold / Abstain', custom: 'Custom' };
 function profileGoalsListSectionHtml(){
   if(goals.length === 0){
     return `
@@ -5748,7 +6095,7 @@ function profileStatsSectionHtml(ng){
     return `
       <div class="profile-section">
         <h2>About you</h2>
-        <p class="empty-inline">Set up a Weight / Nutrition goal to see your stats here.</p>
+        <p class="empty-inline">Use the macro calculator on a Nutrition goal to see your stats here.</p>
       </div>
     `;
   }
