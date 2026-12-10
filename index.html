@@ -4100,7 +4100,7 @@ function pickMeasure(i){
   draft.workout = false;
   draft.workoutTypes = []; draft.wtMode = 'any';
   if(it.workout){
-    draft.category = 'custom'; draft.workout = true; draft.title = draft.title || 'Workouts';
+    draft.category = 'custom'; draft.workout = true; draft.title = 'Workouts'; draft.titleTouched = false;
     render('custom-form');
   } else if(it.measure){
     draft.category = 'steps'; draft.measure = it.measure;
@@ -4113,7 +4113,7 @@ function pickMeasure(i){
 function pickCategory(cat){
   draft.category = cat;
   draft.workout = false; draft.group = null; draft.metrics = [];
-  draft.workoutTypes = []; draft.wtMode = 'any';
+  draft.workoutTypes = []; draft.wtMode = 'any'; draft.titleTouched = false;
   if(cat === 'nutrition') render('nutrition-ask');
   else if(cat === 'steps'){ draft.measure = 'steps'; render('steps-form'); }
   else if(cat === 'water') render('water-ask');
@@ -4799,6 +4799,7 @@ function editGoal(id){
     draft.customDays = clone.metrics[0].customDays;
     draft.workoutTypes = (clone.metrics[0].workoutTypes || []).slice();
     draft.wtMode = draft.workoutTypes.length ? 'some' : 'any';
+    draft.titleTouched = true; // keep the name they already have
     render('custom-form');
   } else if(g.category === 'withhold'){
     draft.period = clone.metrics[0].periodLabel;
@@ -5215,7 +5216,7 @@ function viewStepsForm(){
       ${draft.period ? motivationBlockHtml(0) : ''}
 
       <div class="btn-row">
-        <button class="btn btn-primary btn-block" id="wt-save-gate" onclick="finishStepsGoal('${ai.title}')" ${stepsFormValid()?'':'disabled'}>${saveGoalBtnLabel()}</button>
+        <button class="btn btn-primary btn-block" id="save-gate" onclick="finishStepsGoal('${ai.title}')" ${stepsFormValid()?'':'disabled'}>${saveGoalBtnLabel()}</button>
       </div>
     </div>
   `;
@@ -5268,7 +5269,7 @@ function viewCustomForm(){
     <div class="card">
       <div class="field">
         <label>What's the goal?</label>
-        <input type="text" placeholder="e.g. Lift weights" value="${draft.title||''}" oninput="draft.title=this.value; draft.metrics[0].label=this.value">
+        <input type="text" id="goal-title-input" placeholder="e.g. Lift weights" value="${draft.title||''}" oninput="draft.title=this.value; draft.titleTouched=true; draft.metrics[0].label=this.value">
       </div>
 
       <div class="field">
@@ -5301,7 +5302,7 @@ function viewCustomForm(){
       ${draft.period ? motivationBlockHtml(0) : ''}
 
       <div class="btn-row">
-        <button class="btn btn-primary btn-block" id="wt-save-gate" onclick="finishCustomGoal()" ${customFormValid()?'':'disabled'}>${saveGoalBtnLabel()}</button>
+        <button class="btn btn-primary btn-block" id="save-gate" onclick="finishCustomGoal()" ${customFormValid()?'':'disabled'}>${saveGoalBtnLabel()}</button>
       </div>
     </div>
   `;
@@ -5366,7 +5367,7 @@ function viewWithholdForm(){
       ${draft.period ? motivationBlockHtml(0) : ''}
 
       <div class="btn-row">
-        <button class="btn btn-primary btn-block" onclick="finishWithholdGoal()" ${withholdFormValid()?'':'disabled'}>${saveGoalBtnLabel()}</button>
+        <button class="btn btn-primary btn-block" id="save-gate" onclick="finishWithholdGoal()" ${withholdFormValid()?'':'disabled'}>${saveGoalBtnLabel()}</button>
       </div>
     </div>
   `;
@@ -5791,6 +5792,7 @@ function wtRerender(){ render(draft.workout ? 'custom-form' : 'steps-form'); }
 function setWtMode(mode){
   draft.wtMode = mode;
   if(mode === 'some' && !(draft.workoutTypes && draft.workoutTypes.length)) draft.workoutTypes = [];
+  syncWorkoutTitle();
   wtRerender();
 }
 function toggleWtType(id){
@@ -5803,8 +5805,8 @@ function toggleWtType(id){
     const ids = b.getAttribute('data-ids').split(',');
     b.classList.toggle('active', ids.every(x => draft.workoutTypes.includes(x)));
   });
-  const saveBtn = document.getElementById('wt-save-gate');
-  if(saveBtn) saveBtn.disabled = !wtFormOk();
+  syncWorkoutTitle();
+  refreshSaveGate();
 }
 function applyWtShortcut(idx){
   const ids = WORKOUT_SHORTCUTS[idx].ids;
@@ -5812,6 +5814,7 @@ function applyWtShortcut(idx){
   const allOn = ids.every(x => draft.workoutTypes.includes(x));
   if(allOn) draft.workoutTypes = draft.workoutTypes.filter(x => !ids.includes(x));
   else ids.forEach(x => { if(!draft.workoutTypes.includes(x)) draft.workoutTypes.push(x); });
+  syncWorkoutTitle();
   wtRerender();
 }
 function filterWtTypes(q){
@@ -5819,6 +5822,39 @@ function filterWtTypes(q){
   document.querySelectorAll('.wt-row').forEach(r => {
     r.style.display = (!q || r.getAttribute('data-name').indexOf(q) >= 0) ? 'flex' : 'none';
   });
+}
+// Keeps a form's Save button in step with what's been typed. The button used
+// to be enabled/disabled only when the screen was drawn, so typing a value
+// left it greyed out until something else (like a toggle) re-rendered the page.
+function refreshSaveGate(){
+  try{
+    const b = document.getElementById('save-gate');
+    if(!b || !draft) return;
+    let ok = true;
+    if(currentView === 'steps-form') ok = stepsFormValid();
+    else if(currentView === 'custom-form') ok = customFormValid();
+    else if(currentView === 'withhold-form') ok = withholdFormValid();
+    b.disabled = !ok;
+  }catch(e){}
+}
+document.addEventListener('input', refreshSaveGate);
+document.addEventListener('change', refreshSaveGate);
+
+// A workout goal is named after what it counts: one type picked -> that type's
+// name ("Rowing"), both strength types -> "Strength", otherwise "Workouts".
+// Stops as soon as the person types their own name.
+function autoWorkoutTitle(){
+  const t = (draft.wtMode === 'some') ? (draft.workoutTypes || []) : [];
+  if(t.length === 1) return workoutTypeLabel(t[0]);
+  if(t.length === 2 && t.includes('traditionalStrengthTraining') && t.includes('functionalStrengthTraining')) return 'Strength';
+  return 'Workouts';
+}
+function syncWorkoutTitle(){
+  if(!draft || !draft.workout || draft.titleTouched) return;
+  draft.title = autoWorkoutTitle();
+  if(draft.metrics && draft.metrics[0]) draft.metrics[0].label = draft.title;
+  const el = document.getElementById('goal-title-input');
+  if(el) el.value = draft.title;
 }
 function wtFormOk(){
   return draft.wtMode !== 'some' || (draft.workoutTypes && draft.workoutTypes.length > 0);
