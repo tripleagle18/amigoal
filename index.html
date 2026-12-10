@@ -1190,6 +1190,25 @@
   .celebration-floating-share{
     position:absolute; left:16px; right:16px; bottom:34px; z-index:2;
   }
+  /* Health-sync celebration: the GOAL ACHIEVED video on a 9:16 stage, with the
+     list of what was achieved fading in underneath the video's own text. */
+  .celebration-overlay.health-mode, .celebration-card.health-mode{ background:#f5f5f5; }
+  .celebration-video-wrap.health{ display:flex; align-items:center; justify-content:center; }
+  .health-stage{ position:relative; height:min(100dvh, calc(100vw * 16 / 9)); aspect-ratio:9/16; overflow:hidden; }
+  .health-stage video{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .health-fallback{ display:none; position:absolute; left:0; right:0; top:25%; text-align:center; font-family:'Poppins',sans-serif; color:var(--navy); line-height:1.15; }
+  .health-fallback b{ display:block; font-size:34px; font-weight:700; letter-spacing:.2px; }
+  .health-fallback span{ display:block; font-size:26px; font-weight:500; margin-top:6px; }
+  .health-stage.no-video .health-fallback{ display:block; }
+  .health-stage.no-video video{ display:none; }
+  .health-list{ position:absolute; left:6%; right:6%; top:57%; bottom:13%; overflow-y:auto; display:flex; flex-direction:column; gap:8px; line-height:1.25; text-align:left; -webkit-overflow-scrolling:touch; }
+  .health-stage.no-video .health-list{ top:44%; bottom:15%; }
+  .health-row{ display:flex; align-items:center; gap:10px; background:#fff; border:1px solid #e1e7ee; border-radius:12px; padding:9px 12px; box-shadow:0 2px 8px rgba(16,25,47,.06); opacity:0; animation:healthRowIn .45s ease-out forwards; flex-shrink:0; }
+  .health-row .hr-emoji{ font-size:20px; }
+  .health-row .hr-title{ flex:1; min-width:0; font-family:'Poppins',sans-serif; font-weight:600; font-size:14px; color:var(--navy); overflow-wrap:anywhere; }
+  .health-row .hr-streak{ font-family:'Poppins',sans-serif; font-weight:600; font-size:12px; color:#3f7d11; background:#e9f5d8; border-radius:999px; padding:3px 9px; white-space:nowrap; }
+  .health-done{ position:absolute; left:6%; right:6%; width:auto; box-sizing:border-box; bottom:4%; opacity:0; animation:healthRowIn .45s ease-out forwards; }
+  @keyframes healthRowIn{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:none; } }
   .celebration-floating-share .btn{ background:rgba(16,25,47,.55); color:#fff; border-color:rgba(255,255,255,.3); }
   .celebration-video-wrap video{ width:100%; display:block; }
   .celebration-banner-top{
@@ -2453,6 +2472,8 @@ function celebrateStreak(opts){
   const goalTitle = opts.goalTitle || '';
   const overlay = document.getElementById('celebration-overlay');
   const card = document.getElementById('celebration-card');
+  if(type === 'health') return celebrateHealthSyncView(opts);
+  overlay.classList.remove('health-mode'); card.classList.remove('health-mode');
   const videoSrc = type === 'milestone' ? MILESTONE_VIDEO[num] : pickRandomCelebrationVideo();
   // A random celebration with no video available (empty/unloaded pool)
   // falls through to the confetti badge below rather than doing nothing.
@@ -2537,6 +2558,81 @@ function celebrateStreak(opts){
     }
   }
 }
+
+// =======================================================================
+// HEALTH-SYNC CELEBRATION
+// When Apple Health data comes in while the app was closed, every goal it
+// completed is celebrated ONCE, together: the GOAL ACHIEVED video with the
+// list of achieved goals (and their streaks) fading in underneath.
+//
+// How the sync code should use it:
+//     beginHealthSyncBatch();
+//     ...import Health rows, then run the normal check*Celebration(g)
+//        for each affected goal (they call checkAndCelebrate)...
+//     endHealthSyncBatch();          // shows ONE combined celebration
+// While a batch is open, checkAndCelebrate() collects instead of popping
+// up a separate video per goal.
+// =======================================================================
+const HEALTH_CELEBRATION_VIDEO = 'https://kblaaqddfyhsoakxtgjx.supabase.co/storage/v1/object/public/assets/goal-achieved.mp4';
+let healthSyncBatch = null;
+function beginHealthSyncBatch(){ healthSyncBatch = []; }
+function endHealthSyncBatch(){
+  const items = healthSyncBatch || [];
+  healthSyncBatch = null;
+  if(items.length) celebrateHealthSync(items);
+  return items.length;
+}
+function healthBatchCollect(g, key, streakValue, unitWord, runId){
+  if(!healthSyncBatch || !g || g.hidden) return;     // hidden goals never pop up
+  g.streakCelebrations = g.streakCelebrations || {};
+  const guard = 'hs_' + key + '_' + (runId || '') + '_' + streakValue;
+  if(g.streakCelebrations[guard]) return;             // already celebrated this exact achievement
+  g.streakCelebrations[guard] = true;
+  if(healthSyncBatch.some(i => i.goalId === g.id && i.key === key)) return;
+  const emoji = healthGoalEmoji(g);
+  healthSyncBatch.push({ goalId:g.id, key, title:g.title, emoji, streak:streakValue, unitWord:unitWord || 'day' });
+}
+function healthGoalEmoji(g){
+  try{
+    return (g.category === 'body' ? BODY_MEASURES[g.metrics[0].key].emoji : g.category === 'steps' ? amountInfo(g).emoji : g.category === 'custom' && g.metrics[0].key === 'workout' ? '🏋️' : { nutrition:'🍽️', water:'💧', custom:'✅', withhold:'🚫' }[g.category]) || '🎯';
+  }catch(e){ return '🎯'; }
+}
+function healthEsc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+function healthStreakChip(i){
+  if(!(i.streak >= 2)) return '✓ Done';
+  const unit = i.unitWord === 'period' ? 'period' : (i.unitWord || 'day');
+  return '🔥 ' + i.streak + '-' + unit + ' streak';
+}
+function celebrateHealthSync(items){ queueCelebration({ type:'health', items, forceMuted:true }); }
+function celebrateHealthSyncView(opts){
+  const overlay = document.getElementById('celebration-overlay');
+  const card = document.getElementById('celebration-card');
+  const items = (opts.items || []).slice(0, 30);
+  overlay.classList.add('video-mode', 'health-mode');
+  card.classList.add('video-mode', 'health-mode');
+  const rows = items.map((it, i) => `
+    <div class="health-row" style="animation-delay:${(3.3 + i * 0.22).toFixed(2)}s;">
+      <span class="hr-emoji">${it.emoji || '🎯'}</span>
+      <span class="hr-title">${healthEsc(it.title || 'Goal')}</span>
+      <span class="hr-streak">${healthStreakChip(it)}</span>
+    </div>`).join('');
+  const doneDelay = (3.3 + Math.min(items.length, 8) * 0.22 + 0.4).toFixed(2);
+  card.innerHTML = `
+    <div class="celebration-video-wrap fullscreen health">
+      <button class="celebration-close-btn" onclick="closeCelebration()" aria-label="Close">✕</button>
+      <div class="health-stage" id="health-stage">
+        <video id="celebration-video" src="${HEALTH_CELEBRATION_VIDEO}" autoplay ${opts.forceMuted ? 'muted' : ''} playsinline
+          onerror="document.getElementById('health-stage').classList.add('no-video'); document.querySelectorAll('#health-stage .health-row, #health-stage .health-done').forEach(function(e){ e.style.animationDelay='0.3s'; });"></video>
+        <div class="health-fallback"><b>GOAL ACHIEVED</b><span>nice job</span></div>
+        <div class="health-list">${rows}</div>
+        <button class="btn btn-primary btn-block health-done" style="animation-delay:${doneDelay}s;" onclick="closeCelebration()">Nice — keep going</button>
+      </div>
+    </div>`;
+  overlay.style.display = 'flex';
+  const vid = document.getElementById('celebration-video');
+  vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+  showSoundToggleIcon();
+}
 // Only added when sound genuinely didn't make it through automatically —
 // not shown on every celebration, since most now play with sound already.
 function showSoundToggleIcon(){
@@ -2566,8 +2662,8 @@ function closeCelebration(){
   const vid = document.getElementById('celebration-video');
   if(vid) vid.pause();
   overlay.style.display = 'none';
-  overlay.classList.remove('video-mode');
-  card.classList.remove('video-mode');
+  overlay.classList.remove('video-mode', 'health-mode');
+  card.classList.remove('video-mode', 'health-mode');
   celebrationShowing = false;
   // No delay here either — if another celebration is queued, this call
   // itself is (usually) inside a tap handler (closing via the button or
@@ -2724,6 +2820,8 @@ function checkAndCelebrate(g, key, streakValue, unitWord, muted, runId){
       g.streakCelebrations[runKey] = runId;
     }
   }
+  // During a Health sync everything is collected into ONE combined celebration.
+  if(healthSyncBatch){ healthBatchCollect(g, key, streakValue, unitWord, runId); return; }
   // Anything that isn't a daily streak (week / month / custom period) never
   // uses the numbered Day-milestone videos — those are day-themed. It always
   // gets a random reward video instead (or the confetti badge if the pool is
@@ -5502,8 +5600,17 @@ function previewStreakCelebration(){
     { value:'30', label:'1 Month' },
     { value:'90', label:'3 Months' },
     { value:'365', label:'1 Year' },
-    { value:'random', label:'🎲 A non-milestone day (random pool)' }
+    { value:'random', label:'🎲 A non-milestone day (random pool)' },
+    { value:'health', label:'❤️ Apple Health sync (GOAL ACHIEVED + list)' }
   ], (val) => {
+    if(val === 'health'){
+      celebrateHealthSync([
+        { title:'Walk 45 minutes', emoji:'👟', streak:12, unitWord:'day' },
+        { title:'Strength training', emoji:'🏋️', streak:3, unitWord:'week' },
+        { title:'Protein', emoji:'🥗', streak:1, unitWord:'day' }
+      ]);
+      return;
+    }
     if(val === 'random'){
       queueCelebration({ type:'random', num: 12, forceMuted:false, unitWord:'day', goalTitle:'Preview Goal' });
       return;
