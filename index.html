@@ -1448,6 +1448,8 @@
 // ---------------------------------------------------------------------
 let goals = []; // populated by loadGoalsFromSupabase() once signed in
 let draft = null; // in-progress goal being created
+let healthState = { connected:false, lastSync:null, lastSummary:null };  // device-local; see loadHealthState()
+let healthSyncBusy = false, healthLastAuto = 0;
 let challengeMode = false;      // true while the Add Goal screens are being used to build a challenge item
 let challengeLinks = [];        // my goal <-> challenge item links: { itemId, goalMetricId, status }
 let challengeReconcileBusy = false, challengeReconcileTimer = null, challengeLinkBusy = false;
@@ -1609,6 +1611,14 @@ function dbMetricToClient(mr, goalRow, metricAbsMap){
   return m;
 }
 
+// A log row that came from Apple Health is tagged external_source = 'apple_health'.
+function hkSrc(l){ return l && l.external_source === 'apple_health' ? 'health' : 'manual'; }
+// For a day that has Apple Health numbers, those numbers are the truth: typed amounts for that
+// day (still stored) are ignored so nothing is counted twice.
+function healthWins(entries){
+  const hd = new Set(entries.filter(e => e.source === 'health').map(e => e.date));
+  return hd.size ? entries.filter(e => e.source === 'health' || !hd.has(e.date)) : entries;
+}
 function dbGoalToClient(row, ext){
   ext = ext || {};
   const category = dbCategoryToClient(row.category);
@@ -1621,16 +1631,16 @@ function dbGoalToClient(row, ext){
     const m = dbMetricToClient(mr, row, ext.metricAbs);
     const logs = (mr.goal_metric_logs || []).slice().sort((a,b) => a.log_date < b.log_date ? -1 : 1);
     if(mr.metric_type === 'water'){
-      waterLog = logs.map(l => ({ id: l.id, date: l.log_date, amount: l.value, loggedAt: new Date(l.logged_at).getTime() }));
+      waterLog = healthWins(logs.map(l => ({ id: l.id, date: l.log_date, amount: l.value, loggedAt: new Date(l.logged_at).getTime(), source: hkSrc(l), ref: l.external_ref || null })));
     } else if(isAmountMeasure(mr.metric_type)){
-      stepsLog = logs.map(l => ({ id: l.id, date: l.log_date, value: l.value, loggedAt: new Date(l.logged_at).getTime() }));
+      stepsLog = healthWins(logs.map(l => ({ id: l.id, date: l.log_date, value: l.value, loggedAt: new Date(l.logged_at).getTime(), source: hkSrc(l), ref: l.external_ref || null })));
     } else if(isBodyMeasure(mr.metric_type)){
-      bodyLog = logs.filter(l => l.value !== null && l.value !== undefined).map(l => ({ id: l.id, date: l.log_date, value: parseFloat(l.value), loggedAt: new Date(l.logged_at).getTime() }));
+      bodyLog = logs.filter(l => l.value !== null && l.value !== undefined).map(l => ({ id: l.id, date: l.log_date, value: parseFloat(l.value), loggedAt: new Date(l.logged_at).getTime(), source: hkSrc(l), ref: l.external_ref || null }));
       bodyLog.sort((a,b) => a.date === b.date ? a.loggedAt - b.loggedAt : (a.date < b.date ? -1 : 1));
     } else if(mr.metric_type === 'workout'){
-      customLog = logs.map(l => ({ id: l.id, date: l.log_date, loggedAt: new Date(l.logged_at).getTime(), minutes: l.value, type: (l.details && l.details.type) || '', calories: (l.details && l.details.calories) || 0 }));
+      customLog = logs.map(l => ({ id: l.id, date: l.log_date, loggedAt: new Date(l.logged_at).getTime(), minutes: l.value, type: (l.details && l.details.type) || '', calories: (l.details && l.details.calories) || 0, source: hkSrc(l), ref: l.external_ref || null }));
     } else if(mr.metric_type === 'custom_activity'){
-      customLog = logs.map(l => ({ id: l.id, date: l.log_date, loggedAt: new Date(l.logged_at).getTime() }));
+      customLog = logs.map(l => ({ id: l.id, date: l.log_date, loggedAt: new Date(l.logged_at).getTime(), source: hkSrc(l), ref: l.external_ref || null }));
     } else if(mr.metric_type === 'withhold'){
       slipLog = logs.map(l => ({ id: l.id, date: l.log_date, loggedAt: new Date(l.logged_at).getTime() }));
     }
@@ -2559,6 +2569,357 @@ function celebrateStreak(opts){
   }
 }
 
+
+// =======================================================================
+// APPLE HEALTH SYNC  (runs inside the iPhone app; the website just shows a note)
+//   - Reads steps, walking/running distance, exercise minutes, workouts, sleep,
+//     mindfulness, weight, body-fat % and resting heart rate through the
+//     @capgo/capacitor-health plugin.
+//   - Each goal's metric decides what it takes. Daily totals become ONE row per
+//     day (updated as the day's total grows); workouts and body readings become
+//     one row each. Every row is tagged external_source='apple_health' with a
+//     unique external_ref, so syncing again never duplicates anything.
+//   - Health wins over typed numbers for the same day, and Health rows are what
+//     earn the +1 Apple Health point in challenges.
+//   - When the sync completes goals today, they are celebrated together once.
+// =======================================================================
+const HEALTH_LS_KEY = 'gorally_health_v1';
+function loadHealthState(){
+  try{ return Object.assign({ connected:false, lastSync:null, lastSummary:null }, JSON.parse(localStorage.getItem(HEALTH_LS_KEY) || '{}')); }
+  catch(e){ return { connected:false, lastSync:null, lastSummary:null }; }
+}
+function saveHealthState(){ try{ localStorage.setItem(HEALTH_LS_KEY, JSON.stringify(healthState)); }catch(e){} }
+healthState = loadHealthState();
+
+function healthPlugin(){
+  try{
+    const C = window.Capacitor;
+    if(!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform()) return null;
+    const P = C.Plugins || {};
+    return P.Health || P.CapacitorHealth || null;
+  }catch(e){ return null; }
+}
+function healthSupported(){ return !!healthPlugin(); }
+function healthConnected(){ return healthSupported() && !!healthState.connected; }
+
+const HK_READ_ALL = ['steps','distance','exerciseTime','mindfulness','sleep','weight','bodyFat','restingHeartRate','workouts'];
+const HK_BODY = { weight:'weight', body_fat:'bodyFat', resting_hr:'restingHeartRate' };
+// Health spells a few workout types differently from the list in the Add Goal picker.
+const HK_TYPE_ALIASES = { swimmingPool:'swimming', swimmingOpenWater:'swimming', traditionalStrength:'traditionalStrengthTraining', functionalStrength:'functionalStrengthTraining', strengthTraining:'traditionalStrengthTraining', hiit:'highIntensityIntervalTraining' };
+function healthWorkoutId(raw){
+  let id = HK_TYPE_ALIASES[raw] || raw || 'other';
+  id = workoutTypeId(id);
+  if(WORKOUT_TYPE_LABEL[id]) return id;
+  const camel = String(id).replace(/[_\s-]+([a-zA-Z0-9])/g, (_, c) => c.toUpperCase()).replace(/^[A-Z]/, c => c.toLowerCase());
+  return WORKOUT_TYPE_LABEL[camel] ? camel : 'other';
+}
+
+// What each of the user's goals should be filled from.
+function healthPlanForGoals(){
+  const plan = [];
+  goals.forEach(g => {
+    const m = g.metrics && g.metrics[0];
+    if(!m) return;
+    const base = { goal:g, metric:m }, k = m.key;
+    if(k === 'steps') plan.push(Object.assign({ kind:'agg', dt:'steps', conv:v => Math.round(v) }, base));
+    else if(k === 'distance') plan.push(Object.assign({ kind:'agg', dt:'distance', conv:v => m.unit === 'km' ? Math.round(v / 10) / 100 : Math.round(v / 1609.344 * 100) / 100 }, base));
+    else if(k === 'exercise_minutes'){
+      if((m.workoutTypes || []).length) plan.push(Object.assign({ kind:'wkMinutes' }, base));
+      else plan.push(Object.assign({ kind:'agg', dt:'exerciseTime', conv:v => Math.round(v * 10) / 10 }, base));
+    }
+    else if(k === 'mindfulness') plan.push(Object.assign({ kind:'durations', dt:'mindfulness' }, base));
+    else if(k === 'sleep') plan.push(Object.assign({ kind:'sleep', dt:'sleep' }, base));
+    else if(k === 'workout') plan.push(Object.assign({ kind:'workouts' }, base));
+    else if(HK_BODY[k]) plan.push(Object.assign({ kind:'body', dt:HK_BODY[k] }, base));
+  });
+  return plan;
+}
+
+// ---- thin wrappers over the plugin ----
+const hkIso = d => d.toISOString();
+async function hkAgg(P, dt, start, end){
+  const r = await P.queryAggregated({ dataType:dt, startDate:hkIso(start), endDate:hkIso(end), bucket:'day', aggregation:'sum' });
+  const by = {};
+  ((r && r.samples) || []).forEach(x => { const d = dateKey(new Date(x.startDate)); by[d] = (by[d] || 0) + (Number(x.value) || 0); });
+  return by;
+}
+async function hkSamples(P, dt, start, end, limit, ascending){
+  const r = await P.readSamples({ dataType:dt, startDate:hkIso(start), endDate:hkIso(end), limit:limit || 1000, ascending:ascending !== false });
+  return (r && r.samples) || [];
+}
+async function hkWorkouts(P, start, end){
+  let out = [], anchor;
+  for(let i = 0; i < 10; i++){
+    const opts = { startDate:hkIso(start), endDate:hkIso(end), limit:100, ascending:true };
+    if(anchor) opts.anchor = anchor;
+    const r = await P.queryWorkouts(opts);
+    out = out.concat((r && r.workouts) || []);
+    anchor = r && r.anchor;
+    if(!anchor) break;
+  }
+  return out;
+}
+
+// ---- turn Health data into the rows a goal should have ----
+function hkExistingLog(item){
+  const g = item.goal;
+  return (item.kind === 'workouts' ? g.customLog : item.kind === 'body' ? g.bodyLog : g.stepsLog) || [];
+}
+async function hkWriteRows(item, desired, summary){
+  const existing = hkExistingLog(item);
+  const byRef = new Map(existing.filter(e => e.ref).map(e => [e.ref, e]));
+  const field = item.kind === 'workouts' ? 'minutes' : 'value';
+  const inserts = [];
+  let changed = false;
+  for(const d of desired){
+    const ex = byRef.get(d.ref);
+    if(!ex){
+      const row = { goal_metric_id:item.metric.id, log_date:d.date, value:d.value, external_source:'apple_health', external_ref:d.ref };
+      if(d.completed) row.completed = true;
+      if(d.details) row.details = d.details;
+      inserts.push(row);
+    } else if(item.kind !== 'workouts' && item.kind !== 'body' && Math.abs((Number(ex[field]) || 0) - d.value) >= 0.05){
+      const { error } = await sbClient.from('goal_metric_logs').update({ value:d.value, logged_at:new Date().toISOString() }).eq('id', ex.id);
+      if(error) summary.errors.push(item.goal.title + ': ' + error.message);
+      else { summary.updated++; changed = true; }
+    }
+  }
+  if(inserts.length){
+    const { error } = await sbClient.from('goal_metric_logs').insert(inserts);
+    if(error) summary.errors.push(item.goal.title + ': ' + error.message);
+    else { summary.inserted += inserts.length; changed = true; }
+  }
+  return changed;
+}
+async function hkApplyItem(P, item, start, end, cache, summary){
+  const m = item.metric;
+  const cached = async (key, fn) => cache[key] || (cache[key] = await fn());
+  const dayRef = d => 'hk:' + m.id + ':day:' + d;
+  if(item.kind === 'agg'){
+    const by = await cached('a:' + item.dt, () => hkAgg(P, item.dt, start, end));
+    const desired = Object.keys(by).map(d => ({ date:d, ref:dayRef(d), value:item.conv(by[d]) })).filter(d => d.value > 0);
+    return hkWriteRows(item, desired, summary);
+  }
+  if(item.kind === 'durations'){
+    const smp = await cached('s:' + item.dt, () => hkSamples(P, item.dt, start, end, 2000, true));
+    const by = {};
+    smp.forEach(x => { const d = dateKey(new Date(x.startDate)); by[d] = (by[d] || 0) + Math.max(0, (new Date(x.endDate) - new Date(x.startDate)) / 60000); });
+    const desired = Object.keys(by).map(d => ({ date:d, ref:dayRef(d), value:Math.round(by[d] * 10) / 10 })).filter(d => d.value > 0);
+    return hkWriteRows(item, desired, summary);
+  }
+  if(item.kind === 'sleep'){
+    const s0 = new Date(start); s0.setDate(s0.getDate() - 1);
+    const smp = await cached('s:sleep', () => hkSamples(P, 'sleep', s0, end, 3000, true));
+    const by = {};
+    smp.forEach(x => {
+      const st = String(x.sleepState || '').toLowerCase();
+      if(st.includes('inbed') || st.includes('awake')) return;          // only time actually asleep counts
+      const d = dateKey(new Date(x.endDate));                           // a night belongs to the morning you woke up
+      by[d] = (by[d] || 0) + Math.max(0, (new Date(x.endDate) - new Date(x.startDate)) / 60000);
+    });
+    const desired = Object.keys(by).filter(d => d >= dateKey(start)).map(d => ({ date:d, ref:dayRef(d), value:Math.round(by[d] / 60 * 10) / 10 })).filter(d => d.value > 0);
+    return hkWriteRows(item, desired, summary);
+  }
+  if(item.kind === 'body'){
+    const smp = await cached('s:' + item.dt, () => hkSamples(P, item.dt, start, end, 400, true));
+    const desired = smp.map(x => {
+      let v = Number(x.value);
+      if(!(v > 0)) return null;
+      if(item.dt === 'bodyFat' && v <= 1) v = v * 100;                  // Health may hand back 0.22 for 22%
+      v = item.dt === 'weight' ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10;
+      return { date:dateKey(new Date(x.startDate)), ref:'hk:' + m.id + ':s:' + (x.platformId || x.startDate), value:v };
+    }).filter(Boolean);
+    return hkWriteRows(item, desired, summary);
+  }
+  // workouts (+ minutes of certain workout types)
+  const wks = await cached('wk', async () => {
+    const list = await hkWorkouts(P, start, end);
+    list.forEach(w => { summary.seenTypes[w.workoutType] = (summary.seenTypes[w.workoutType] || 0) + 1; });   // counted once, for the debug list
+    return list;
+  });
+  const types = m.workoutTypes || [];
+  const mine = wks.map(w => {
+    const id = healthWorkoutId(w.workoutType);
+    return { w, id, minutes:Math.round((Number(w.duration) || 0) / 60 * 10) / 10, cal:Math.round(Number(w.totalEnergyBurned) || 0), date:dateKey(new Date(w.startDate)) };
+  }).filter(x => x.minutes > 0 && workoutTypeCounts(types, x.id));
+  if(item.kind === 'wkMinutes'){
+    const by = {};
+    mine.forEach(x => { by[x.date] = (by[x.date] || 0) + x.minutes; });
+    const desired = Object.keys(by).map(d => ({ date:d, ref:dayRef(d), value:Math.round(by[d] * 10) / 10 }));
+    return hkWriteRows(item, desired, summary);
+  }
+  // one row per workout; a workout you already typed in becomes the Health one instead of doubling up
+  const existing = hkExistingLog(item);
+  const known = new Set(existing.filter(e => e.ref).map(e => e.ref));
+  const manual = existing.filter(e => !e.ref);
+  const usedManual = new Set();
+  const desired = [];
+  let changed = false;
+  for(const x of mine){
+    const ref = 'hk:' + m.id + ':wk:' + (x.w.platformId || x.w.startDate);
+    if(known.has(ref)) continue;
+    const twin = manual.find(e => !usedManual.has(e.id) && e.date === x.date && workoutTypeId(e.type) === x.id && Math.abs((Number(e.minutes) || 0) - x.minutes) <= 3);
+    if(twin){
+      usedManual.add(twin.id);
+      const { error } = await sbClient.from('goal_metric_logs').update({ value:x.minutes, external_source:'apple_health', external_ref:ref, details:{ type:x.id, calories:x.cal || twin.calories || 0, source:'apple_health' } }).eq('id', twin.id);
+      if(error) summary.errors.push(item.goal.title + ': ' + error.message);
+      else { summary.upgraded++; changed = true; }
+      continue;
+    }
+    desired.push({ date:x.date, ref, value:x.minutes, completed:true, details:{ type:x.id, calories:x.cal, source:'apple_health' } });
+  }
+  const wrote = await hkWriteRows(item, desired, summary);
+  return changed || wrote;
+}
+
+async function syncHealth(opts){
+  opts = opts || {};
+  const P = healthPlugin();
+  if(!P) return { error:'Apple Health is only available in the GoRally iPhone app.' };
+  if(!currentUser) return { error:'Sign in first.' };
+  if(healthSyncBusy) return { error:'A sync is already running.' };
+  healthSyncBusy = true;
+  healthLastAuto = Date.now();     // every sync (manual or automatic) restarts the 1-minute auto-sync throttle
+  const summary = { inserted:0, updated:0, upgraded:0, goalsChanged:0, celebrated:0, seenTypes:{}, errors:[], at:Date.now() };
+  try{
+    const plan = healthPlanForGoals();
+    const days = opts.days || (healthState.lastSync ? 7 : 35);
+    const end = new Date(), start = new Date();
+    start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - (days - 1));
+    const cache = {}, changed = new Set();
+    for(const item of plan){
+      try{ if(await hkApplyItem(P, item, start, end, cache, summary)) changed.add(item.goal.id); }
+      catch(e){ summary.errors.push((item.goal.title || 'Goal') + ': ' + (e && e.message || e)); }
+    }
+    summary.goalsChanged = changed.size;
+    if(changed.size){
+      await loadGoalsFromSupabase();
+      summary.celebrated = runHealthCelebrations([...changed].map(id => goals.find(g => g.id === id)).filter(Boolean));
+      if(typeof reconcileChallengeLinks === 'function') reconcileChallengeLinks();
+    }
+    healthState.lastSync = Date.now();
+    healthState.lastSummary = summary;
+    saveHealthState();
+    return summary;
+  }catch(e){
+    summary.errors.push(String(e && e.message || e));
+    return summary;
+  }finally{
+    healthSyncBusy = false;
+    if(changed_ui_needed(summary)) refreshAfterHealthSync();
+  }
+}
+function changed_ui_needed(s){ return !!(s && (s.inserted || s.updated || s.upgraded)); }
+function refreshAfterHealthSync(){
+  // Only redraw screens that show progress; never interrupt a form someone is filling in.
+  if(['dashboard','profile','challenges','challenge-detail','supporting'].includes(currentView) && celebrationShowing !== true) render(currentView);
+}
+// Goals that Health just completed today are celebrated together, once.
+function runHealthCelebrations(changedGoals){
+  const saved = currentLogDate;
+  currentLogDate = todayKey();
+  beginHealthSyncBatch();
+  try{
+    changedGoals.forEach(g => {
+      try{
+        if(g.category === 'steps') checkStepsCelebration(g);
+        else if(g.category === 'custom') checkCustomCelebration(g);
+      }catch(e){}
+    });
+  } finally { currentLogDate = saved; }
+  return endHealthSyncBatch();
+}
+
+async function healthLatestBody(key){
+  const P = healthPlugin(), dt = HK_BODY[key];
+  if(!P || !dt) return null;
+  const end = new Date(), start = new Date(); start.setFullYear(start.getFullYear() - 2);
+  const smp = await hkSamples(P, dt, start, end, 1, false);
+  if(!smp.length) return null;
+  let v = Number(smp[0].value);
+  if(!(v > 0)) return null;
+  if(dt === 'bodyFat' && v <= 1) v = v * 100;
+  return v;
+}
+
+async function connectHealth(){
+  const P = healthPlugin();
+  if(!P){ showToast('Apple Health works in the GoRally iPhone app'); return; }
+  try{
+    if(typeof P.isAvailable === 'function'){
+      const av = await P.isAvailable();
+      if(av && av.available === false){ showToast("Apple Health isn't available on this device"); return; }
+    }
+    await P.requestAuthorization({ read: HK_READ_ALL, write: [] });
+    healthState.connected = true; saveHealthState();
+    showToast('Connected — pulling in your recent activity…');
+    const r = await syncHealth({ days:35 });
+    showToast(r.error ? r.error : healthSummaryLine(r));
+    render('profile');
+  }catch(e){ showToast("Couldn't connect Apple Health — " + (e && e.message || e)); }
+}
+async function syncHealthNow(days){
+  const r = await syncHealth({ days: days || 7 });
+  showToast(r.error ? r.error : (r.errors && r.errors.length ? 'Synced with a problem — ' + r.errors[0] : healthSummaryLine(r)));
+  if(currentView === 'profile') render('profile');
+}
+function healthSummaryLine(r){
+  const n = (r.inserted || 0) + (r.updated || 0) + (r.upgraded || 0);
+  return n ? ('Apple Health synced — ' + n + ' update' + (n === 1 ? '' : 's')) : 'Apple Health is up to date';
+}
+function disconnectHealth(){
+  confirmModal('Disconnect Apple Health?', "GoRally will stop reading from Apple Health. What's already in your goals stays. To also remove its access, open iPhone Settings → Health → Data Access & Devices → GoRally.", () => {
+    healthState.connected = false; saveHealthState(); render('profile');
+  });
+}
+function maybeAutoSyncHealth(){
+  if(!healthConnected() || !currentUser || healthSyncBusy || !goals.length) return;
+  const now = Date.now();
+  if(now - healthLastAuto < 60000) return;
+  healthLastAuto = now;
+  syncHealth({ auto:true }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden) maybeAutoSyncHealth(); });
+
+function profileHealthSectionHtml(){
+  if(!healthSupported()){
+    return `
+      <div class="profile-section">
+        <h2>Apple Health</h2>
+        <p class="empty-inline">Steps, workouts, sleep, weight and more fill in on their own in the GoRally iPhone app.</p>
+      </div>`;
+  }
+  if(!healthState.connected){
+    return `
+      <div class="profile-section">
+        <h2>Apple Health</h2>
+        <p class="empty-inline" style="margin-bottom:10px;">Fill in your steps, workouts, sleep, weight and more automatically — even when you don't open GoRally.</p>
+        <button class="btn btn-primary btn-block" onclick="connectHealth()">Connect Apple Health</button>
+      </div>`;
+  }
+  const last = healthState.lastSync ? new Date(healthState.lastSync).toLocaleString([], { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : 'Never';
+  const s = healthState.lastSummary || {};
+  const seen = Object.keys(s.seenTypes || {});
+  return `
+    <div class="profile-section">
+      <h2>Apple Health</h2>
+      <p class="empty-inline" style="margin-bottom:10px;">Connected · Last synced: ${last}</p>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="syncHealthNow(7)" style="flex:1;">Sync now</button>
+        <button class="btn btn-ghost" onclick="syncHealthNow(90)" style="flex:1;">Pull in 90 days</button>
+      </div>
+      <details style="margin-top:10px; font-size:12.5px; color:var(--muted);">
+        <summary style="cursor:pointer;">What was found last time</summary>
+        <div style="margin-top:6px; line-height:1.5;">
+          ${(s.inserted || 0)} added · ${(s.updated || 0)} updated · ${(s.upgraded || 0)} typed-in workouts matched
+          ${seen.length ? '<br>Workout types seen: ' + seen.map(t => healthEsc(t) + ' ×' + s.seenTypes[t]).join(', ') : ''}
+          ${(s.errors && s.errors.length) ? '<br>Problems: ' + s.errors.map(healthEsc).join('; ') : ''}
+        </div>
+      </details>
+      <div style="text-align:center; margin-top:8px;"><button class="btn-text" onclick="disconnectHealth()" style="font-size:12.5px;">Disconnect</button></div>
+    </div>`;
+}
+
 // =======================================================================
 // HEALTH-SYNC CELEBRATION
 // When Apple Health data comes in while the app was closed, every goal it
@@ -3012,6 +3373,7 @@ function render(view, payload){
   if(view !== lastRenderedView) window.scrollTo(0,0);
   lastRenderedView = view;
   scheduleChallengeReconcile();
+  maybeAutoSyncHealth();
 }
 function animateCountUps(){
   document.querySelectorAll('.count-up').forEach(el => {
@@ -5141,6 +5503,14 @@ function viewBodyForm(){
     draft.metrics = [{ key, label:b.label, unit:b.unit, value:'', startValue:null, enabled:true, motivation:false, abs:[], periodLabel:'day' }];
   }
   const u = bodyUnitLabel(key);
+  if(!challengeMode && !draft.editingGoalId && healthConnected() && !draft.bodyStart && !draft.bodyHealthTried){
+    draft.bodyHealthTried = true;
+    healthLatestBody(key).then(v => {
+      if(v != null && draft && currentView === 'body-form' && !draft.bodyStart){
+        draft.bodyStart = String(bodyToDisplay(key, v)); draft.bodyStartFromHealth = true; render('body-form');
+      }
+    }).catch(() => {});
+  }
   return `
     <div class="wizard-head">
       <div class="back-btn" onclick="wizardBack(draft.group ? 'category-group' : 'category')">${chevron()}</div>
@@ -5168,7 +5538,8 @@ function viewBodyForm(){
       </div>` : `
       <div class="field">
         <label>Where are you now?${u ? ' (' + u + ')' : ''}</label>
-        <input type="number" step="any" placeholder="Current ${b.label.toLowerCase()}" value="${draft.bodyStart || ''}" oninput="draft.bodyStart=this.value">
+        <input type="number" step="any" placeholder="Current ${b.label.toLowerCase()}" value="${draft.bodyStart || ''}" oninput="draft.bodyStart=this.value; draft.bodyStartFromHealth=false;">
+        ${draft.bodyStartFromHealth ? '<div class="hint">Filled in from Apple Health — change it if it looks off.</div>' : ''}
       </div>`}
       <div class="field">
         <label>Your target${u ? ' (' + u + ')' : ''}</label>
@@ -5569,6 +5940,7 @@ function viewProfile(){
     ${profileStatsSectionHtml(ng)}
     ${ng ? profileDailyGoalsSectionHtml(ng) : ''}
     ${profileFuelfamSectionHtml()}
+    ${profileHealthSectionHtml()}
     ${profileChallengesSectionHtml()}
     ${profileAbSectionHtml()}
     ${profileWeightHistorySectionHtml(ng)}
