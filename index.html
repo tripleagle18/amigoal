@@ -2647,9 +2647,8 @@ function coachHealthStep(){
     coachDraw();
     return;
   }
-  if(base === 'web' && !coach.healthAsked && coach.mode === 'onboarding' && !localStorage.getItem('gorally_coach_web_note')){
-    try{ localStorage.setItem('gorally_coach_web_note', '1'); }catch(e){}
-    coach.thread.push({ kind: 'bot', text: "Quick note: Apple Health works in the GoRally iPhone app. There, your steps, workouts, sleep and weight fill in on their own, and in challenges they earn a bonus point. Here on the web you can type things in by hand." });
+  if(base === 'web' && !coach.healthAsked){
+    coach.thread.push({ kind: 'bot', text: "One thing about Apple Health: it works in the GoRally iPhone app, not on the website. Here's how it will work there:\n• GoRally only reads from Health. It never writes to it.\n• When you open the app, steps, workouts, sleep and weight fill into matching goals on their own, even things you did while the app was closed.\n• In challenges, an item filled from Apple Health earns a bonus point.\n• You choose what to share and can change it any time. Typing things in always works, including here on the web." });
   }
   coach.healthAsked = true;
   coachDraw();
