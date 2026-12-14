@@ -1415,6 +1415,16 @@
   .coach-send{ width:46px; height:46px; border-radius:50%; border:none; background:var(--green); color:#fff; font-size:18px; cursor:pointer; flex-shrink:0; }
   .coach-foot{ text-align:center; font-size:12px; color:var(--muted); padding-bottom:4px; }
   .coach-foot a{ color:var(--navy); font-weight:600; }
+  .coach-ul{ margin:0 0 8px; padding-left:18px; font-size:13.5px; line-height:1.5; color:var(--ink); }
+  .coach-ul li{ margin-bottom:6px; }
+  .coach-tag{ display:inline-block; margin-top:4px; font-size:12px; color:var(--green-deep); font-weight:600; }
+  .coach-inv-head{ margin-top:10px; padding-top:8px; border-top:1px solid var(--line); font-size:13px; font-weight:600; color:var(--navy); }
+  .coach-inv{ padding:6px 0; }
+  .coach-inv-name{ font-size:14px; color:var(--ink); font-weight:600; display:flex; align-items:center; gap:8px; }
+  .coach-x{ border:none; background:none; color:var(--muted); font-size:14px; cursor:pointer; padding:2px 6px; }
+  .coach-inv-row{ display:flex; gap:6px; margin-top:4px; }
+  .coach-inv-row select{ border:1.5px solid var(--line); border-radius:10px; padding:9px 8px; font-size:14px; background:#fff; }
+  .coach-inv-row input{ flex:1; min-width:0; border:1.5px solid var(--line); border-radius:10px; padding:9px 10px; font-size:16px; background:#fff; color:var(--ink); outline:none; }
   .coach-entry{ display:block; width:100%; text-align:left; background:var(--card); border:1.5px dashed var(--green); border-radius:var(--radius); padding:13px 14px; margin:0 0 14px; font-size:14px; line-height:1.4; color:var(--ink); cursor:pointer; }
 </style>
 </head>
@@ -2471,7 +2481,7 @@ function openCoach(mode){
   if(!coachAvailable){ startNewGoal(); return; }
   const ob = document.getElementById('onboarding-overlay'); if(ob) ob.style.display = 'none';
   draft = null;
-  coach = { mode: mode || (goals.length ? 'add' : 'onboarding'), thread: [], history: [], busy: false, saving: false, draftText: '' };
+  coach = { mode: mode || (goals.length ? 'add' : 'onboarding'), thread: [], history: [], busy: false, saving: false, draftText: '', intent: null, health: null, healthAsked: false };
   render('coach');
   if(coachConsent) coachStart(); else coachAdd({ kind: 'consent' });
 }
@@ -2509,7 +2519,7 @@ function coachItemHtml(it, i){
   if(it.kind === 'consent') return `
     <div class="coach-card">
       <div class="coach-card-title">Before we start</div>
-      <div class="coach-small">This chat is powered by Claude, an AI assistant from Anthropic. What you type here is sent to Anthropic to write the replies, so please don't include anything you'd rather keep private (like your address). It's for setting up goals only and isn't medical advice. You confirm every goal before it's saved.</div>
+      <div class="coach-small">This chat is powered by Claude, an AI assistant from Anthropic. What you type here is sent to Anthropic to write the replies, so please don't include anything you'd rather keep private (like your address). It's for setting up goals and challenges only and isn't medical advice. Your Apple Health data is never sent to the AI, and neither are your friends' email addresses or phone numbers (you type those straight into the app). You confirm everything before it's saved.</div>
       <div class="coach-actions">
         <button class="btn btn-primary" style="padding:11px 18px;" onclick="coachAgree()">I agree, let's chat</button>
         <button class="btn btn-ghost" style="padding:11px 18px;" onclick="coachExit(); startNewGoal();">Use regular screens</button>
@@ -2528,15 +2538,37 @@ function coachItemHtml(it, i){
   if(it.kind === 'done') return `
     <div class="coach-actions">
       <button class="btn btn-primary" style="padding:10px 16px;" onclick="coachMore()">Add another goal</button>
-      <button class="btn btn-ghost" style="padding:10px 16px;" onclick="coachExit()">Go to my goals</button>
+      ${it.challenge ? `<button class="btn btn-ghost" style="padding:10px 16px;" onclick="coach=null; render('challenges')">See my challenges</button>` : `<button class="btn btn-ghost" style="padding:10px 16px;" onclick="coachExit()">Go to my goals</button>`}
     </div>`;
+  if(it.kind === 'health'){
+    if(it.state === 'done') return `<div class="coach-note">Apple Health: ${coachEsc(it.result || '')}</div>`;
+    const busy = it.state === 'connecting';
+    return `
+    <div class="coach-card">
+      <div class="coach-card-title">Connect Apple Health ❤️</div>
+      <div class="coach-small" style="color:var(--ink); margin-bottom:6px;">Here's how it works:</div>
+      <ul class="coach-ul">
+        <li><b>It fills things in for you.</b> GoRally reads your steps, distance, exercise minutes, workouts, sleep, mindfulness, weight and resting heart rate from Apple Health. It only reads. It never changes anything in Health.</li>
+        <li><b>It catches up when you open the app.</b> Anything you did while GoRally was closed is already there, and you get a celebration for goals you finished.</li>
+        <li><b>Typing still works.</b> You can always enter things by hand. In challenges, an entry that came from Apple Health earns a bonus point.</li>
+        <li><b>You're in control.</b> Apple asks what you want to share. You can change it any time in iPhone Settings → Health, or disconnect in Profile.</li>
+      </ul>
+      <div class="coach-small">Food and water aren't read from Health. You log those in GoRally.</div>
+      <div class="coach-actions">
+        <button class="btn btn-primary" style="padding:11px 18px;" ${busy ? 'disabled' : ''} onclick="coachHealthConnect()">${busy ? 'Connecting…' : 'Connect Apple Health'}</button>
+        <button class="btn btn-ghost" style="padding:11px 18px;" ${busy ? 'disabled' : ''} onclick="coachHealthLater()">Not now</button>
+      </div>
+      <div style="margin-top:8px;"><a href="#" class="coach-small" style="text-decoration:underline;" onclick="coachHealthNo(); return false;">I don't use Apple Health</a></div>
+    </div>`;
+  }
+  if(it.kind === 'challenge') return coachChallengeCardHtml(it, i);
   if(it.kind === 'card'){
     const dim = it.state === 'replaced' ? ' dim' : '';
     const lines = it.specs.map((s, k) => {
       const l = coachSpecLines(s);
       const r = it.results && it.results[k];
       const badge = r ? (r.status === 'saved' ? '<span class="coach-ok">✓ Added</span>' : r.status === 'skipped' ? `<span class="coach-skip">${coachEsc(r.why)}</span>` : '<span class="coach-bad">Couldn\'t save</span>') : '';
-      return `<div class="coach-goal"><div class="ic">${l.icon}</div><div><div class="t">${coachEsc(l.title)}</div><div class="d">${coachEsc(l.detail)}</div>${badge}</div></div>`;
+      return `<div class="coach-goal"><div class="ic">${l.icon}</div><div><div class="t">${coachEsc(l.title)}</div><div class="d">${coachEsc(l.detail)}</div>${coachHealthTagHtml(s)}${badge}</div></div>`;
     }).join('');
     const warns = (it.warnings || []).map(w => `<div class="coach-warn">${coachEsc(w)}</div>`).join('');
     let actions = '';
@@ -2573,35 +2605,121 @@ async function coachAgree(){
   coach.thread = coach.thread.filter(it => it.kind !== 'consent');
   coachStart();
 }
+function coachHealthBase(){
+  if(!healthSupported()) return 'web';
+  if(healthConnected()) return 'connected';
+  return localStorage.getItem('gorally_coach_health_declined') ? 'declined' : 'offer';
+}
+function coachIntentChips(){ return { kind: 'chips', chips: [['🎯 A personal goal', 'goal'], ['🏆 A challenge with friends', 'challenge']] }; }
 function coachStart(){
   if(!coach) return;
   const name = (currentUserName || '').trim().split(' ')[0];
   const hi = coach.mode === 'onboarding'
-    ? `Hi${name ? ' ' + name : ''}! 👋 I'm your goal coach. Tell me what you'd like to work on and I'll help turn it into goals. Pick one below or type your own.`
-    : `What would you like to add${name ? ', ' + name : ''}? Pick one below or just tell me.`;
+    ? `Hi${name ? ' ' + name : ''}! 👋 I'm your goal coach. Would you like to set up a personal goal, or a challenge with friends?`
+    : `What would you like to set up${name ? ', ' + name : ''}: a personal goal, or a challenge with friends?`;
   coach.thread.push({ kind: 'bot', text: hi });
-  coach.thread.push({ kind: 'chips', chips: [
-    ['🚶 Be more active', 'I want to be more active'],
-    ['🥗 Eat better', 'I want to eat better'],
-    ['⚖️ Change my weight', 'I want to change my weight'],
-    ['🚭 Quit something', 'I want to quit something'],
-    ['😴 Sleep & calm', 'I want to sleep better and be more mindful'],
-    ['💬 Something else', "I have something else in mind"]
-  ]});
+  coach.thread.push(coachIntentChips());
   coachDraw();
 }
 function coachChip(j){
   if(!coach) return;
   const c = coach.thread.find(it => it.kind === 'chips');
-  if(c && c.chips[j]) coachSend(c.chips[j][1]);
+  if(!c || !c.chips[j]) return;
+  coach.thread = coach.thread.filter(it => it.kind !== 'chips');
+  coachPickIntent(c.chips[j][1], c.chips[j][0].replace(/^\S+\s/, ''));
 }
+function coachPickIntent(kind, label){
+  if(!coach || coach.busy || coach.saving) return;
+  coach.intent = kind;
+  coach.thread.push({ kind: 'me', text: label });
+  coachHealthStep();
+}
+// The Apple Health walk-through comes right after the first question and before the goal
+// questions, so everything that follows can be shaped around it. It's scripted (not AI
+// written) so the explanation is always accurate, and only the iPhone app can connect.
+function coachHealthStep(){
+  if(!coach) return;
+  const base = coachHealthBase();
+  coach.health = base === 'offer' ? 'not_connected' : base;
+  if(base === 'offer' && !coach.healthAsked){
+    coach.healthAsked = true;
+    coach.thread.push({ kind: 'health', state: 'pending' });
+    coachDraw();
+    return;
+  }
+  if(base === 'web' && !coach.healthAsked && coach.mode === 'onboarding' && !localStorage.getItem('gorally_coach_web_note')){
+    try{ localStorage.setItem('gorally_coach_web_note', '1'); }catch(e){}
+    coach.thread.push({ kind: 'bot', text: "Quick note: Apple Health works in the GoRally iPhone app. There, your steps, workouts, sleep and weight fill in on their own, and in challenges they earn a bonus point. Here on the web you can type things in by hand." });
+  }
+  coach.healthAsked = true;
+  coachDraw();
+  coachBeginAI();
+}
+async function coachHealthConnect(){
+  const it = coach && coach.thread.find(t => t.kind === 'health' && t.state === 'pending');
+  if(!it || coach.busy) return;
+  it.state = 'connecting'; coachDraw();
+  let ok = false;
+  try{ ok = (await connectHealth({ stay: true })) === true; }catch(e){ ok = false; }
+  if(!coach) return;
+  it.state = 'done';
+  if(ok && healthConnected()){
+    coach.health = 'connected'; it.result = 'connected ✅';
+    coach.thread.push({ kind: 'bot', text: "Connected! ✅ From now on, anything that matches your goals fills in on its own when you open GoRally." });
+  } else {
+    coach.health = 'not_connected'; it.result = 'not connected';
+    coach.thread.push({ kind: 'bot', text: "That didn't connect, which is okay. You can try again any time from Profile → Apple Health, and typing things in works too." });
+  }
+  coachDraw();
+  coachBeginAI();
+}
+function coachHealthLater(){
+  const it = coach && coach.thread.find(t => t.kind === 'health' && t.state === 'pending');
+  if(!it || coach.busy) return;
+  it.state = 'done'; it.result = 'not now';
+  coach.health = 'not_connected';
+  coach.thread.push({ kind: 'me', text: 'Not now' });
+  coach.thread.push({ kind: 'bot', text: 'No problem. You can connect any time from Profile → Apple Health.' });
+  coachDraw();
+  coachBeginAI();
+}
+function coachHealthNo(){
+  const it = coach && coach.thread.find(t => t.kind === 'health' && t.state === 'pending');
+  if(!it || coach.busy) return;
+  try{ localStorage.setItem('gorally_coach_health_declined', '1'); }catch(e){}
+  it.state = 'done'; it.result = "you don't use it";
+  coach.health = 'declined';
+  coach.thread.push({ kind: 'me', text: "I don't use Apple Health" });
+  coach.thread.push({ kind: 'bot', text: 'Got it. Everything works by typing things in too.' });
+  coachDraw();
+  coachBeginAI();
+}
+function coachBeginAI(){
+  if(!coach) return Promise.resolve();
+  const more = coach.history.length > 0;
+  const what = coach.intent === 'challenge' ? 'a challenge with friends' : coach.intent === 'goal' ? 'a personal goal' : 'something';
+  coach.history.push({ role: 'user', content: more ? `Now I'd like to set up ${what} too.` : `I'd like to set up ${what}.` });
+  return coachCall();
+}
+// Apple Health fills these in (see healthPlanForGoals): all steps-category measures, workouts,
+// weight, body fat and resting heart rate. Not BMI, lean mass, nutrition, water or habits.
+function coachHealthFills(spec){
+  if(!spec) return false;
+  if(spec.type === 'amount' || spec.type === 'workout') return true;
+  if(spec.type === 'body') return ['weight', 'body_fat', 'resting_hr'].indexOf(spec.measure) >= 0;
+  return false;
+}
+function coachHealthTagHtml(spec){
+  return (coach && coach.health === 'connected' && coachHealthFills(spec)) ? '<div class="coach-tag">❤️ Fills in from Apple Health</div>' : '';
+}
+
 function coachMore(){
   if(!coach) return;
-  coach.mode = 'add';
+  coach.mode = 'add'; coach.intent = null;
   coach.thread = coach.thread.filter(it => it.kind !== 'done');
-  coach.thread.push({ kind: 'bot', text: 'Great. What else would you like to add?' });
+  coach.thread.push({ kind: 'bot', text: 'Great. Another personal goal, or a challenge with friends?' });
+  coach.thread.push(coachIntentChips());
   coachDraw();
-  const inp = document.getElementById('coach-input'); if(inp) inp.focus();
 }
 function coachChange(){
   const inp = document.getElementById('coach-input');
@@ -2613,12 +2731,24 @@ function coachSubmit(){
   coachSend(inp.value);
 }
 
+const COACH_CONTACT_RE = /[^\s@]+@[^\s@]+\.[^\s@]+|(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}|\b\d{10,11}\b/;
 async function coachSend(text){
   if(!coach || coach.busy || coach.saving) return;
   text = String(text || '').trim().slice(0, 700);
   if(!text) return;
+  if(COACH_CONTACT_RE.test(text)){
+    coach.thread.push({ kind: 'note', text: "Please don't type email addresses or phone numbers here. You'll add those on the confirmation card, and they never go to the AI." });
+    coachDraw();
+    return;
+  }
+  if(!coach.intent) coach.intent = 'unknown';
+  if(!coach.health){ const b = coachHealthBase(); coach.health = b === 'offer' ? 'not_connected' : b; }
+  coach.healthAsked = true;
   coach.thread = coach.thread.filter(it => it.kind !== 'chips' && it.kind !== 'error' && it.kind !== 'done' && it.kind !== 'fallback');
-  coach.thread.forEach(it => { if(it.kind === 'card' && it.state === 'pending') it.state = 'replaced'; });
+  coach.thread.forEach(it => {
+    if((it.kind === 'card' || it.kind === 'challenge') && it.state === 'pending') it.state = 'replaced';
+    if(it.kind === 'health' && it.state === 'pending'){ it.state = 'done'; it.result = 'skipped'; }
+  });
   coach.thread.push({ kind: 'me', text });
   coach.history.push({ role: 'user', content: text });
   coach.draftText = '';
@@ -2641,6 +2771,8 @@ async function coachCall(){
       messages: coach.history.slice(-30),
       context: {
         mode: coach.mode,
+        intent: coach.intent || 'unknown',
+        health: coach.health || 'unknown',
         name: (currentUserName || '').trim().split(' ')[0],
         units: nutritionUnits === 'metric' ? 'metric' : 'us',
         existing_goals: goals.map(g => g.title).slice(0, 20)
@@ -2664,7 +2796,15 @@ async function coachCall(){
   const reply = String(data.reply || '').slice(0, 1500);
   if(typeof data.remaining === 'number') coachRemaining = data.remaining;
   const specs = (data.proposal && Array.isArray(data.proposal.goals)) ? data.proposal.goals.map(coachCleanSpec).filter(Boolean).slice(0, 6) : [];
-  if(specs.length){
+  const chal = data.challenge ? coachCleanChallenge(data.challenge) : null;
+  const chItems = [];
+  if(chal) chal.items.forEach(sp => { const b = coachBuildDraft(sp); if(b) challengeItemsFromDraftObj(b.draft, b.title).forEach(x => chItems.push(x)); });
+  if(chal && chItems.length){
+    if(reply) coachAdd({ kind: 'bot', text: reply });
+    coach.thread.push({ kind: 'challenge', summary: String(data.challenge.summary || "Here's the challenge I'd set up:").slice(0, 160), challenge: chal, citems: chItems, invs: chal.invs, warnings: (data.challenge.warnings || []).map(w => String(w).slice(0, 240)).slice(0, 4), state: 'pending' });
+    coachDraw();
+    coach.history.push({ role: 'assistant', content: (reply ? reply + '\n' : '') + '[A challenge confirmation card was shown: "' + chal.title + '", ' + chal.duration_days + ' days, items: ' + chItems.map(x => challengeItemTargetLabel(x)).join('; ') + (chal.invs.length ? '; inviting: ' + chal.invs.map(v => v.first).join(', ') : '') + ']' });
+  } else if(specs.length){
     if(reply) coachAdd({ kind: 'bot', text: reply });
     coach.thread.push({ kind: 'card', summary: String(data.proposal.summary || "Here's what I'd set up:").slice(0, 160), specs, warnings: (data.proposal.warnings || []).map(w => String(w).slice(0, 240)).slice(0, 4), state: 'pending' });
     coachDraw();
@@ -2730,6 +2870,106 @@ function coachCleanSpec(s){
     return { type: 'body', measure: s.measure, start: a, target: b };
   }
   return null;
+}
+
+function coachCleanName(v){
+  if(typeof v !== 'string' || /[@\d]/.test(v)) return '';
+  return v.replace(/[^\p{L} '\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+}
+function coachCleanChallenge(c){
+  if(!c || typeof c !== 'object') return null;
+  const title = String(c.title || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const dur = Math.round(Number(c.duration_days)); let startIn = Math.round(Number(c.start_in_days));
+  if(!title || !(dur >= 3 && dur <= 120)) return null;
+  if(!(startIn >= 0 && startIn <= 30)) startIn = 0;
+  const items = (Array.isArray(c.items) ? c.items : []).map(coachCleanSpec)
+    .filter(sp => sp && sp.type !== 'body' && !(sp.type === 'water' && sp.method !== 'manual') && !(sp.type === 'nutrition' && sp.method !== 'manual')).slice(0, 6);
+  if(!items.length) return null;
+  const invs = (Array.isArray(c.invitees) ? c.invitees : []).map(v => ({ first: coachCleanName(v && v.first_name), last: coachCleanName(v && v.last_name), type: 'email', value: '' })).filter(v => v.first).slice(0, 10);
+  return { title, start_in_days: startIn, duration_days: dur, items, invs };
+}
+function coachChallengeDates(c){
+  const start = dateKey(addDays(new Date(), c.start_in_days));
+  return { start, end: dateKey(addDays(parseDateKey(start), c.duration_days - 1)) };
+}
+function coachFmtDay(k){ try{ return parseDateKey(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }catch(e){ return k; } }
+function coachItemHealthFills(ci){ return ci.category === 'steps' || ci.metricKey === 'workout'; }
+function coachChallengeCardHtml(it, i){
+  const c = it.challenge, dim = it.state === 'replaced' ? ' dim' : '';
+  const d = coachChallengeDates(c);
+  const chObj = { startDate: d.start, endDate: d.end, participants: [], logs: [] };
+  const lines = it.citems.map(ci => `
+    <div class="coach-goal"><div class="ic">${itemEmoji(ci)}</div><div>
+      <div class="t">${coachEsc(challengeItemTargetLabel(ci))}</div>
+      <div class="d">Up to ${challengeItemMaxPoints(chObj, ci, true)} pts over the challenge</div>
+      ${(coach && coach.health === 'connected' && coachItemHealthFills(ci)) ? '<div class="coach-tag">❤️ Fills in from Apple Health</div>' : ''}
+    </div></div>`).join('');
+  const editable = it.state === 'pending';
+  const invs = it.invs.map((v, j) => `
+    <div class="coach-inv">
+      <div class="coach-inv-name">${coachEsc(v.first + (v.last ? ' ' + v.last : ''))}${editable ? ` <button class="coach-x" onclick="coachInvRemove(${i},${j})" aria-label="Remove">✕</button>` : ''}</div>
+      ${editable ? `<div class="coach-inv-row">
+        <select onchange="coachInvType(${i},${j},this)"><option value="email" ${v.type === 'email' ? 'selected' : ''}>Email</option><option value="phone" ${v.type === 'phone' ? 'selected' : ''}>Phone</option></select>
+        <input type="${v.type === 'phone' ? 'tel' : 'email'}" placeholder="${v.type === 'phone' ? '(555) 123-4567' : 'name@email.com'}" value="${coachEsc(v.value)}" oninput="coachInvVal(${i},${j},this.value)">
+      </div>` : ''}
+    </div>`).join('');
+  const warns = (it.warnings || []).map(w => `<div class="coach-warn">${coachEsc(w)}</div>`).join('');
+  let actions = '';
+  if(it.state === 'pending') actions = `
+    <div class="coach-actions">
+      <button class="btn btn-primary" style="padding:11px 18px;" onclick="coachChallengeConfirm(${i})">${it.invs.length ? 'Create it &amp; send invites' : 'Create challenge'}</button>
+      <button class="btn btn-ghost" style="padding:11px 18px;" onclick="coachChange()">Change something</button>
+    </div>
+    <div class="coach-small" style="margin-top:8px;">${it.invs.length ? 'Invites are emailed or texted as soon as you tap the button. Contact details stay in the app and never go to the AI.' : 'You can invite people later from the challenge page.'} Most items score 2 pts for completing, +1 if the number comes from Apple Health, +1 for a streak.</div>`;
+  else if(it.state === 'saving') actions = '<div class="coach-small" style="margin-top:8px;">Creating your challenge…</div>';
+  else if(it.state === 'replaced') actions = '<div class="coach-small" style="margin-top:8px;">Updated below.</div>';
+  else if(it.state === 'done') actions = it.ok ? '<div class="coach-ok" style="margin-top:8px;">✓ Challenge created</div>' : '<div class="coach-bad" style="margin-top:8px;">Couldn\'t create it</div>';
+  return `<div class="coach-card${dim}">
+    <div class="coach-card-title">🏆 ${coachEsc(c.title)}</div>
+    <div class="coach-small" style="margin-bottom:4px;">${coachEsc(it.summary)}</div>
+    <div class="coach-small" style="color:var(--ink);"><b>${coachFmtDay(d.start)}</b> to <b>${coachFmtDay(d.end)}</b> (${c.duration_days} days)</div>
+    ${lines}
+    ${it.invs.length ? `<div class="coach-inv-head">Inviting${editable ? ' (add their email or phone)' : ''}</div>${invs}` : ''}
+    ${warns}${actions}</div>`;
+}
+function coachInvRemove(i, j){ const it = coach && coach.thread[i]; if(!it || it.state !== 'pending') return; it.invs.splice(j, 1); coachDraw(); }
+function coachInvVal(i, j, v){ const it = coach && coach.thread[i]; if(it && it.invs[j]) it.invs[j].value = v; }
+function coachInvType(i, j, sel){
+  const it = coach && coach.thread[i]; if(!it || !it.invs[j]) return;
+  it.invs[j].type = sel.value === 'phone' ? 'phone' : 'email'; it.invs[j].value = '';
+  const inp = sel.parentElement.querySelector('input');
+  if(inp){ inp.type = it.invs[j].type === 'phone' ? 'tel' : 'email'; inp.placeholder = it.invs[j].type === 'phone' ? '(555) 123-4567' : 'name@email.com'; inp.value = ''; }
+}
+function coachInviteOk(v){
+  const x = String(v.value || '').trim();
+  return v.type === 'phone' ? x.replace(/\D/g, '').length >= 7 : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
+}
+async function coachChallengeConfirm(i){
+  if(!coach || coach.saving) return;
+  const it = coach.thread[i];
+  if(!it || it.kind !== 'challenge' || it.state !== 'pending') return;
+  const bad = it.invs.find(v => !coachInviteOk(v));
+  if(bad){ showToast('Add a valid email or phone for ' + bad.first + ', or remove them'); return; }
+  const c = it.challenge, d = coachChallengeDates(c);
+  challengeDraft = { title: c.title, startDate: d.start, endDate: d.end, items: it.citems.map(x => Object.assign({}, x)),
+    invites: it.invs.map(v => ({ firstName: v.first, lastName: v.last, type: v.type, value: String(v.value).trim() })) };
+  coach.saving = true; it.state = 'saving'; coachDraw();
+  let ok = false;
+  coachSaving = true;
+  try{ ok = (await saveChallengeAndFinish()) === true; }catch(e){ ok = false; }
+  finally{ coachSaving = false; challengeDraft = null; }
+  if(!coach) return;
+  coach.saving = false; it.state = 'done'; it.ok = ok;
+  if(ok){
+    const n = it.invs.length;
+    coach.thread.push({ kind: 'bot', text: n ? `Your challenge "${c.title}" is created 🏆 I've sent invites to ${it.invs.map(v => v.first).join(', ')}. You'll see who has joined on the Challenges tab.` : `Your challenge "${c.title}" is created 🏆 You can invite people from the challenge page.` });
+    coach.thread.push({ kind: 'done', challenge: true });
+    coach.history.push({ role: 'assistant', content: '[The person confirmed the challenge card. The challenge was created' + (n ? ' and invites were sent.' : '.') + ']' });
+  } else {
+    coach.thread.push({ kind: 'bot', text: "Sorry, that didn't save. Please try again, or use the Challenges tab." });
+    coach.history.push({ role: 'assistant', content: '[The challenge did not save.]' });
+  }
+  coachDraw();
 }
 
 // ---------- turning a proposal into the same draft the forms build ----------
@@ -3341,21 +3581,22 @@ async function healthLatestBody(key){
   return v;
 }
 
-async function connectHealth(){
+async function connectHealth(opts){
   const P = healthPlugin();
-  if(!P){ showToast('Apple Health works in the GoRally iPhone app'); return; }
+  if(!P){ showToast('Apple Health works in the GoRally iPhone app'); return false; }
   try{
     if(typeof P.isAvailable === 'function'){
       const av = await P.isAvailable();
-      if(av && av.available === false){ showToast("Apple Health isn't available on this device"); return; }
+      if(av && av.available === false){ showToast("Apple Health isn't available on this device"); return false; }
     }
     await P.requestAuthorization({ read: HK_READ_ALL, write: [] });
     healthState.connected = true; saveHealthState();
     showToast('Connected — pulling in your recent activity…');
     const r = await syncHealth({ days:35 });
     showToast(r.error ? r.error : healthSummaryLine(r));
-    render('profile');
-  }catch(e){ showToast("Couldn't connect Apple Health — " + (e && e.message || e)); }
+    if(!(opts && opts.stay)) render('profile');
+    return true;
+  }catch(e){ showToast("Couldn't connect Apple Health — " + (e && e.message || e)); return false; }
 }
 async function syncHealthNow(days){
   const r = await syncHealth({ days: days || 7 });
@@ -7730,7 +7971,7 @@ function openAddAnotherModal(){
     </div>
   `);
 }
-function addChallengeItemsFromDraft(title){
+function challengeItemsFromDraftObj(draft, title){
   const cat = draft.category;
   const base = { category:cat, periodLabel:'day', customDays:null, stepsMode:null, workoutTypes:[], unit:'' };
   const items = [];
@@ -7757,6 +7998,10 @@ function addChallengeItemsFromDraft(title){
     items.push(Object.assign({}, base, { metricKey:m.key, label:BODY_MEASURES[m.key].label, targetValue:m.value, unit:BODY_MEASURES[m.key].unit,
       periodLabel: draft.bodyFreq || 'week', customDays:null }));
   }
+  return items;
+}
+function addChallengeItemsFromDraft(title){
+  const items = challengeItemsFromDraftObj(draft, title);
   if(!items.length){ showToast('Nothing to add yet'); return; }
   const sig = it => [it.category, it.metricKey, String(it.label).trim().toLowerCase(), it.targetValue, it.periodLabel, it.customDays, it.stepsMode, (it.workoutTypes || []).slice().sort().join(',')].join('|');
   const have = new Set(challengeDraft.items.map(sig));
@@ -8371,6 +8616,7 @@ async function saveChallengeAndFinish(){
 
   await loadChallenges();
   challengeDraft = null;
+  if(coachSaving) return true;
   showToast('Challenge created 🏆');
   render('challenges');
 }
