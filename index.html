@@ -2817,7 +2817,7 @@ async function coachCall(){
 }
 
 // ---------- validating what the AI proposed (again, in the app) ----------
-function coachCleanSpec(s){
+function coachCleanSpec(s, chDays){
   if(!s || typeof s !== 'object') return null;
   const n = v => (typeof v === 'number' && isFinite(v)) ? v : null;
   const txt = v => typeof v === 'string' ? v.replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
@@ -2825,9 +2825,11 @@ function coachCleanSpec(s){
   const mult = { day: 1, week: 7, month: 31 };
   if(s.type === 'amount'){
     const info = AMOUNT_MEASURES[s.measure]; if(!info) return null;
-    const p = s.measure === 'sleep' ? 'day' : per(s.period); const t = n(s.target);
+    const whole = s.period === 'challenge' && chDays >= 3 && s.measure !== 'sleep';
+    const p = whole ? 'challenge' : (s.measure === 'sleep' ? 'day' : per(s.period)); const t = n(s.target);
     const cap = { steps: 100000, distance: 100, exercise_minutes: 600, sleep: 14, mindfulness: 600 }[s.measure];
-    if(!p || !(t > 0) || t > cap * mult[p]) return null;
+    if(!p || !(t > 0) || t > cap * (whole ? chDays : mult[p])) return null;
+    if(whole) return { type: 'amount', measure: s.measure, period: 'challenge', target: t, amount_mode: 'cumulative', custom_days: chDays, distance_unit: s.distance_unit === 'km' ? 'km' : (s.distance_unit === 'mi' ? 'mi' : null) };
     return { type: 'amount', measure: s.measure, period: p, target: t, amount_mode: p === 'day' ? 'daily' : (s.amount_mode === 'daily' ? 'daily' : 'cumulative'), distance_unit: s.distance_unit === 'km' ? 'km' : (s.distance_unit === 'mi' ? 'mi' : null) };
   }
   if(s.type === 'workout' || s.type === 'custom'){
@@ -2879,10 +2881,10 @@ function coachCleanName(v){
 function coachCleanChallenge(c){
   if(!c || typeof c !== 'object') return null;
   const title = String(c.title || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
-  const dur = Math.round(Number(c.duration_days)); let startIn = Math.round(Number(c.start_in_days));
+  const dur = Math.round(parseFloat(String(c.duration_days).replace(/[^0-9.]/g, ''))); let startIn = Math.round(Number(c.start_in_days));
   if(!title || !(dur >= 3 && dur <= 120)) return null;
   if(!(startIn >= 0 && startIn <= 30)) startIn = 0;
-  const items = (Array.isArray(c.items) ? c.items : []).map(coachCleanSpec)
+  const items = (Array.isArray(c.items) ? c.items : []).map(x => coachCleanSpec(x, dur))
     .filter(sp => sp && sp.type !== 'body' && !(sp.type === 'water' && sp.method !== 'manual') && !(sp.type === 'nutrition' && sp.method !== 'manual')).slice(0, 6);
   if(!items.length) return null;
   const invs = (Array.isArray(c.invitees) ? c.invitees : []).map(v => ({ first: coachCleanName(v && v.first_name), last: coachCleanName(v && v.last_name), type: 'email', value: '' })).filter(v => v.first).slice(0, 10);
@@ -3044,8 +3046,9 @@ function coachBuildDraft(s){
   if(s.type === 'amount'){
     const info = AMOUNT_MEASURES[s.measure];
     const unit = s.measure === 'distance' ? (s.distance_unit || (nutritionUnits === 'us' ? 'mi' : 'km')) : info.unit;
-    const m = { key: s.measure, label: info.label, unit, value: s.target, enabled: true, motivation: false, abs, perPeriod: true, periodLabel: s.period, stepsMode: s.amount_mode, customDays: null, workoutTypes: [] };
-    return { title: info.title, draft: Object.assign(base, { category: 'steps', measure: s.measure, period: s.period, stepsMode: s.amount_mode, metrics: [m] }) };
+    const whole = s.period === 'challenge';
+    const m = { key: s.measure, label: info.label, unit, value: s.target, enabled: true, motivation: false, abs, perPeriod: true, periodLabel: whole ? 'custom' : s.period, stepsMode: s.amount_mode, customDays: whole ? s.custom_days : null, workoutTypes: [] };
+    return { title: info.title, draft: Object.assign(base, { category: 'steps', measure: s.measure, period: whole ? 'custom' : s.period, customDays: whole ? s.custom_days : null, stepsMode: s.amount_mode, metrics: [m] }) };
   }
   if(s.type === 'workout' || s.type === 'custom'){
     const isW = s.type === 'workout';
@@ -7907,7 +7910,7 @@ function itemEmoji(item){
 }
 function chFmt(n){ return Number(n).toLocaleString(undefined, { maximumFractionDigits: 1 }); }
 function challengeItemTargetLabel(item){
-  const per = periodNounFor(item.periodLabel);
+  const per = (item.periodLabel === 'custom' && parseInt(item.customDays) > 0) ? parseInt(item.customDays) + ' days' : periodNounFor(item.periodLabel);
   const types = (item.workoutTypes && item.workoutTypes.length) ? ` (${workoutTypesSummary(item.workoutTypes)})` : '';
   if(item.category === 'withhold') return `${item.label} — no slipping`;
   if(item.metricKey === 'workout'){ const n = challengeCountTarget(item); return `${item.label}: ${n} workout${n===1?'':'s'} / ${per}${types}`; }
