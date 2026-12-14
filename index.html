@@ -1379,6 +1379,43 @@
   @media (max-width: 360px){
     .pill-group .pill{ flex: 1 1 100%; }
   }
+
+  /* ---------- Goal coach (AI chat) ---------- */
+  .coach-wrap{ display:flex; flex-direction:column; }
+  .coach-thread{ display:flex; flex-direction:column; gap:10px; padding:4px 0 12px; }
+  .coach-row{ display:flex; }
+  .coach-row.me{ justify-content:flex-end; }
+  .coach-bubble{ max-width:86%; padding:11px 14px; border-radius:18px; font-size:15px; line-height:1.45; overflow-wrap:anywhere; }
+  .coach-bubble.bot{ background:var(--card); border:1px solid var(--line); border-bottom-left-radius:6px; color:var(--ink); }
+  .coach-bubble.me{ background:var(--navy); color:#fff; border-bottom-right-radius:6px; }
+  .coach-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+  .coach-chip{ border:1.5px solid var(--line); background:var(--card); color:var(--navy); border-radius:999px; padding:9px 14px; font-size:14px; font-weight:600; cursor:pointer; }
+  .coach-chip:active{ border-color:var(--green); }
+  .coach-card{ background:var(--card); border:1.5px solid var(--green); border-radius:var(--radius); box-shadow:var(--shadow); padding:14px; }
+  .coach-card.dim{ opacity:.6; border-color:var(--line); box-shadow:none; }
+  .coach-card-title{ font-family:'Poppins','Inter',sans-serif; font-weight:600; color:var(--navy); font-size:15px; margin-bottom:6px; }
+  .coach-goal{ display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-top:1px solid var(--line); }
+  .coach-goal .ic{ font-size:20px; line-height:1.25; }
+  .coach-goal .t{ font-weight:600; color:var(--navy); font-size:14.5px; }
+  .coach-goal .d{ color:var(--muted); font-size:13.5px; line-height:1.4; }
+  .coach-ok{ display:inline-block; margin-top:3px; font-size:12.5px; font-weight:600; color:var(--green-deep); }
+  .coach-skip{ display:inline-block; margin-top:3px; font-size:12.5px; color:var(--muted); }
+  .coach-bad{ display:inline-block; margin-top:3px; font-size:12.5px; font-weight:600; color:var(--danger); }
+  .coach-warn{ background:#FFF4E0; border-radius:10px; padding:8px 10px; margin-top:8px; font-size:13px; color:#7A4B00; line-height:1.4; }
+  .coach-small{ font-size:13px; color:var(--muted); line-height:1.45; }
+  .coach-note{ text-align:center; font-size:12.5px; color:var(--muted); }
+  .coach-actions{ display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .coach-typing{ display:flex; gap:5px; padding:11px 14px; background:var(--card); border:1px solid var(--line); border-radius:18px; width:fit-content; margin-bottom:10px; }
+  .coach-typing span{ width:7px; height:7px; border-radius:50%; background:var(--muted); opacity:.3; animation:coachDot 1.2s infinite ease-in-out; }
+  .coach-typing span:nth-child(2){ animation-delay:.15s; } .coach-typing span:nth-child(3){ animation-delay:.3s; }
+  @keyframes coachDot{ 0%,80%,100%{ opacity:.25; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }
+  .coach-inputbar{ position:sticky; bottom:0; display:flex; gap:8px; padding:10px 0 calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(to top, var(--paper) 78%, rgba(245,247,241,0)); }
+  .coach-inputbar input{ flex:1; min-width:0; border:1.5px solid var(--line); border-radius:999px; padding:12px 16px; font-size:16px; background:#fff; color:var(--ink); outline:none; }
+  .coach-inputbar input:focus{ border-color:var(--green); }
+  .coach-send{ width:46px; height:46px; border-radius:50%; border:none; background:var(--green); color:#fff; font-size:18px; cursor:pointer; flex-shrink:0; }
+  .coach-foot{ text-align:center; font-size:12px; color:var(--muted); padding-bottom:4px; }
+  .coach-foot a{ color:var(--navy); font-weight:600; }
+  .coach-entry{ display:block; width:100%; text-align:left; background:var(--card); border:1.5px dashed var(--green); border-radius:var(--radius); padding:13px 14px; margin:0 0 14px; font-size:14px; line-height:1.4; color:var(--ink); cursor:pointer; }
 </style>
 </head>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -2068,7 +2105,7 @@ const ONBOARDING_SLIDES = [
   },
   {
     title: 'Bring someone along — if you want to',
-    text: "Per goal, you can invite an Accountability Buddy. They only hear from us if you start falling behind — support, not a scoreboard. Totally optional. Next, we'll walk through setting up your first goal together — look for the glowing spots along the way, they'll explain what's new."
+    text: "Per goal, you can invite an Accountability Buddy. They only hear from us if you start falling behind — support, not a scoreboard. Totally optional. Next, we'll set up your first goal together."
   }
 ];
 // ---------------------------------------------------------------------
@@ -2200,6 +2237,7 @@ async function processPendingChallengeInvite(){
 // top of it (it's a higher z-index and was completely burying the real
 // welcome screen) left brand-new ABs with no idea where they'd landed.
 function proceedAfterAuth(){
+  loadCoachStatus();
   render('dashboard');
   if(pendingAcceptToken){
     processPendingInvite();
@@ -2357,6 +2395,7 @@ async function signOut(){
     await sbClient.auth.signOut();
     currentUser = null;
     goals = [];
+    coachResetState();
     render('dashboard');
     showAuthScreen('login');
   });
@@ -2400,9 +2439,469 @@ function finishOnboarding(){
   localStorage.setItem('amigoal_onboarded_demo', '1');
   document.getElementById('onboarding-overlay').style.display = 'none';
 }
+// =====================================================================
+// GOAL COACH — an AI chat that turns a conversation into goals.
+// The AI only ever *proposes*; nothing is saved until the person taps
+// "Add these goals", and saving goes through the exact same code as the
+// Add Goal screens (saveGoalAndFinish). Calorie and water numbers come
+// from this app's own calculators, never from the AI.
+// =====================================================================
+let coachAvailable = false;   // server says the chat is switched on and reachable
+let coachConsent = false;     // person has agreed to send chat text to the AI service
+let coachRemaining = null;    // messages left today
+let coach = null;             // the live conversation
+let coachSaving = false;      // while true, saveGoalAndFinish returns instead of navigating
+
+function coachEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function coachResetState(){ coach = null; coachAvailable = false; coachConsent = false; coachRemaining = null; coachSaving = false; }
+
+async function loadCoachStatus(){
+  coachAvailable = false;
+  try{
+    if(!currentUser || !sbClient.functions) return;
+    const res = await sbClient.functions.invoke('goal-coach', { body: { action: 'status' } });
+    const data = res && res.data;
+    if(res.error || !data || data.enabled !== true) return;
+    coachAvailable = true; coachConsent = !!data.consent; coachRemaining = data.remaining;
+  }catch(e){ coachAvailable = false; }
+  if(coachAvailable && currentView === 'dashboard' && goals.length === 0) render('dashboard');
+}
+
+function openCoach(mode){
+  if(!coachAvailable){ startNewGoal(); return; }
+  const ob = document.getElementById('onboarding-overlay'); if(ob) ob.style.display = 'none';
+  draft = null;
+  coach = { mode: mode || (goals.length ? 'add' : 'onboarding'), thread: [], history: [], busy: false, saving: false, draftText: '' };
+  render('coach');
+  if(coachConsent) coachStart(); else coachAdd({ kind: 'consent' });
+}
+function coachExit(){ coach = null; goHome(); }
+
+function viewCoach(){
+  if(!coach) return '<div class="empty-state"><p>Nothing here yet.</p></div>';
+  return `
+    <div class="coach-wrap">
+      <div class="wizard-head">
+        <div class="back-btn" onclick="coachExit()">${chevron()}</div>
+        <div>
+          <div class="step-title">Goal coach</div>
+          <div class="step-sub">Chat your way to your goals. Nothing is saved until you confirm it.</div>
+        </div>
+      </div>
+      <div class="coach-thread" id="coach-thread">${coach.thread.map((it, i) => coachItemHtml(it, i)).join('')}</div>
+      <div class="coach-typing" id="coach-typing" style="display:${coach.busy ? 'flex' : 'none'};"><span></span><span></span><span></span></div>
+      <div class="coach-inputbar">
+        <input type="text" id="coach-input" maxlength="700" placeholder="Type your answer…" autocomplete="off"
+          value="${coachEsc(coach.draftText || '')}" oninput="coach.draftText=this.value"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();coachSubmit();}">
+        <button class="coach-send" onclick="coachSubmit()" aria-label="Send">➤</button>
+      </div>
+      <div class="coach-foot">AI can make mistakes and isn't medical advice. <a href="#" onclick="coachExit(); startNewGoal(); return false;">Use the regular screens instead</a></div>
+    </div>
+  `;
+}
+
+function coachItemHtml(it, i){
+  if(it.kind === 'bot') return `<div class="coach-row"><div class="coach-bubble bot">${coachEsc(it.text).replace(/\n/g, '<br>')}</div></div>`;
+  if(it.kind === 'me') return `<div class="coach-row me"><div class="coach-bubble me">${coachEsc(it.text).replace(/\n/g, '<br>')}</div></div>`;
+  if(it.kind === 'note') return `<div class="coach-note">${coachEsc(it.text)}</div>`;
+  if(it.kind === 'chips') return `<div class="coach-chips">${it.chips.map((c, j) => `<button class="coach-chip" onclick="coachChip(${j})">${coachEsc(c[0])}</button>`).join('')}</div>`;
+  if(it.kind === 'consent') return `
+    <div class="coach-card">
+      <div class="coach-card-title">Before we start</div>
+      <div class="coach-small">This chat is powered by Claude, an AI assistant from Anthropic. What you type here is sent to Anthropic to write the replies, so please don't include anything you'd rather keep private (like your address). It's for setting up goals only and isn't medical advice. You confirm every goal before it's saved.</div>
+      <div class="coach-actions">
+        <button class="btn btn-primary" style="padding:11px 18px;" onclick="coachAgree()">I agree, let's chat</button>
+        <button class="btn btn-ghost" style="padding:11px 18px;" onclick="coachExit(); startNewGoal();">Use regular screens</button>
+      </div>
+    </div>`;
+  if(it.kind === 'error') return `
+    <div class="coach-card dim">
+      <div class="coach-small">Something went wrong reaching the coach. Your goals and data are fine.</div>
+      <div class="coach-actions">
+        <button class="btn btn-primary" style="padding:10px 16px;" onclick="coachRetry()">Try again</button>
+        <button class="btn btn-ghost" style="padding:10px 16px;" onclick="coachExit(); startNewGoal();">Use regular screens</button>
+      </div>
+    </div>`;
+  if(it.kind === 'fallback') return `
+    <div class="coach-actions"><button class="btn btn-primary" style="padding:10px 16px;" onclick="coachExit(); startNewGoal();">Add a goal with the regular screens</button></div>`;
+  if(it.kind === 'done') return `
+    <div class="coach-actions">
+      <button class="btn btn-primary" style="padding:10px 16px;" onclick="coachMore()">Add another goal</button>
+      <button class="btn btn-ghost" style="padding:10px 16px;" onclick="coachExit()">Go to my goals</button>
+    </div>`;
+  if(it.kind === 'card'){
+    const dim = it.state === 'replaced' ? ' dim' : '';
+    const lines = it.specs.map((s, k) => {
+      const l = coachSpecLines(s);
+      const r = it.results && it.results[k];
+      const badge = r ? (r.status === 'saved' ? '<span class="coach-ok">✓ Added</span>' : r.status === 'skipped' ? `<span class="coach-skip">${coachEsc(r.why)}</span>` : '<span class="coach-bad">Couldn\'t save</span>') : '';
+      return `<div class="coach-goal"><div class="ic">${l.icon}</div><div><div class="t">${coachEsc(l.title)}</div><div class="d">${coachEsc(l.detail)}</div>${badge}</div></div>`;
+    }).join('');
+    const warns = (it.warnings || []).map(w => `<div class="coach-warn">${coachEsc(w)}</div>`).join('');
+    let actions = '';
+    if(it.state === 'pending') actions = `
+      <div class="coach-actions">
+        <button class="btn btn-primary" style="padding:11px 18px;" onclick="coachConfirm(${i})">Add ${it.specs.length === 1 ? 'this goal' : 'these goals'}</button>
+        <button class="btn btn-ghost" style="padding:11px 18px;" onclick="coachChange()">Change something</button>
+      </div>
+      <div class="coach-small" style="margin-top:8px;">You can add an accountability buddy or fine-tune any goal later from Profile.</div>`;
+    else if(it.state === 'saving') actions = '<div class="coach-small" style="margin-top:8px;">Saving…</div>';
+    else if(it.state === 'replaced') actions = '<div class="coach-small" style="margin-top:8px;">Updated below.</div>';
+    return `<div class="coach-card${dim}"><div class="coach-card-title">${coachEsc(it.summary)}</div>${lines}${warns}${actions}</div>`;
+  }
+  return '';
+}
+
+function coachDraw(){
+  const el = document.getElementById('coach-thread');
+  if(!el || !coach) return;
+  el.innerHTML = coach.thread.map((it, i) => coachItemHtml(it, i)).join('');
+  coachScroll();
+}
+function coachScroll(){
+  try{ requestAnimationFrame(() => { try{ window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); }catch(e){} }); }catch(e){}
+}
+function coachAdd(item){ if(!coach) return; coach.thread.push(item); coachDraw(); }
+function coachSetTyping(on){ const t = document.getElementById('coach-typing'); if(t) t.style.display = on ? 'flex' : 'none'; if(on) coachScroll(); }
+
+async function coachAgree(){
+  const { error } = await sbClient.from('users').update({ ai_chat_consent_at: new Date().toISOString() }).eq('id', currentUser.id);
+  if(error){ showToast("Couldn't save that — " + error.message); return; }
+  coachConsent = true;
+  if(!coach) return;
+  coach.thread = coach.thread.filter(it => it.kind !== 'consent');
+  coachStart();
+}
+function coachStart(){
+  if(!coach) return;
+  const name = (currentUserName || '').trim().split(' ')[0];
+  const hi = coach.mode === 'onboarding'
+    ? `Hi${name ? ' ' + name : ''}! 👋 I'm your goal coach. Tell me what you'd like to work on and I'll help turn it into goals. Pick one below or type your own.`
+    : `What would you like to add${name ? ', ' + name : ''}? Pick one below or just tell me.`;
+  coach.thread.push({ kind: 'bot', text: hi });
+  coach.thread.push({ kind: 'chips', chips: [
+    ['🚶 Be more active', 'I want to be more active'],
+    ['🥗 Eat better', 'I want to eat better'],
+    ['⚖️ Change my weight', 'I want to change my weight'],
+    ['🚭 Quit something', 'I want to quit something'],
+    ['😴 Sleep & calm', 'I want to sleep better and be more mindful'],
+    ['💬 Something else', "I have something else in mind"]
+  ]});
+  coachDraw();
+}
+function coachChip(j){
+  if(!coach) return;
+  const c = coach.thread.find(it => it.kind === 'chips');
+  if(c && c.chips[j]) coachSend(c.chips[j][1]);
+}
+function coachMore(){
+  if(!coach) return;
+  coach.mode = 'add';
+  coach.thread = coach.thread.filter(it => it.kind !== 'done');
+  coach.thread.push({ kind: 'bot', text: 'Great. What else would you like to add?' });
+  coachDraw();
+  const inp = document.getElementById('coach-input'); if(inp) inp.focus();
+}
+function coachChange(){
+  const inp = document.getElementById('coach-input');
+  if(inp){ inp.placeholder = 'What should change?'; inp.focus(); }
+}
+function coachSubmit(){
+  const inp = document.getElementById('coach-input');
+  if(!inp) return;
+  coachSend(inp.value);
+}
+
+async function coachSend(text){
+  if(!coach || coach.busy || coach.saving) return;
+  text = String(text || '').trim().slice(0, 700);
+  if(!text) return;
+  coach.thread = coach.thread.filter(it => it.kind !== 'chips' && it.kind !== 'error' && it.kind !== 'done' && it.kind !== 'fallback');
+  coach.thread.forEach(it => { if(it.kind === 'card' && it.state === 'pending') it.state = 'replaced'; });
+  coach.thread.push({ kind: 'me', text });
+  coach.history.push({ role: 'user', content: text });
+  coach.draftText = '';
+  const inp = document.getElementById('coach-input'); if(inp){ inp.value = ''; inp.placeholder = 'Type your answer…'; }
+  coachDraw();
+  await coachCall();
+}
+async function coachRetry(){
+  if(!coach || coach.busy) return;
+  coach.thread = coach.thread.filter(it => it.kind !== 'error');
+  coachDraw();
+  await coachCall();
+}
+async function coachCall(){
+  if(!coach) return;
+  coach.busy = true; coachSetTyping(true);
+  let data = null, failed = false;
+  try{
+    const res = await sbClient.functions.invoke('goal-coach', { body: {
+      messages: coach.history.slice(-30),
+      context: {
+        mode: coach.mode,
+        name: (currentUserName || '').trim().split(' ')[0],
+        units: nutritionUnits === 'metric' ? 'metric' : 'us',
+        existing_goals: goals.map(g => g.title).slice(0, 20)
+      }
+    }});
+    if(res.error || !res.data) failed = true; else data = res.data;
+  }catch(e){ failed = true; }
+  if(!coach) return;
+  coach.busy = false; coachSetTyping(false);
+  if(failed){ coachAdd({ kind: 'error' }); return; }
+  if(data.error){
+    if(data.error === 'consent_required'){ coachConsent = false; coachAdd({ kind: 'consent' }); }
+    else if(data.error === 'disabled'){ coachAvailable = false; coachAdd({ kind: 'note', text: 'The goal coach is switched off right now.' }); coachAdd({ kind: 'fallback' }); }
+    else if(data.error === 'limit' || data.error === 'busy'){
+      coachRemaining = 0;
+      coachAdd({ kind: 'note', text: data.error === 'limit' ? "You've used today's coach messages. They reset tomorrow." : 'The coach is very busy right now. Please try again later.' });
+      coachAdd({ kind: 'fallback' });
+    } else coachAdd({ kind: 'error' });
+    return;
+  }
+  const reply = String(data.reply || '').slice(0, 1500);
+  if(typeof data.remaining === 'number') coachRemaining = data.remaining;
+  const specs = (data.proposal && Array.isArray(data.proposal.goals)) ? data.proposal.goals.map(coachCleanSpec).filter(Boolean).slice(0, 6) : [];
+  if(specs.length){
+    if(reply) coachAdd({ kind: 'bot', text: reply });
+    coach.thread.push({ kind: 'card', summary: String(data.proposal.summary || "Here's what I'd set up:").slice(0, 160), specs, warnings: (data.proposal.warnings || []).map(w => String(w).slice(0, 240)).slice(0, 4), state: 'pending' });
+    coachDraw();
+    coach.history.push({ role: 'assistant', content: (reply ? reply + '\n' : '') + '[A confirmation card was shown with: ' + specs.map(s => { const l = coachSpecLines(s); return l.title + ' ' + l.detail; }).join('; ') + ']' });
+  } else {
+    coachAdd({ kind: 'bot', text: reply || 'Could you say that another way?' });
+    coach.history.push({ role: 'assistant', content: reply || 'Could you say that another way?' });
+  }
+  if(coachRemaining !== null && coachRemaining <= 3 && coachRemaining >= 0) coachAdd({ kind: 'note', text: coachRemaining + ' coach message' + (coachRemaining === 1 ? '' : 's') + ' left today' });
+}
+
+// ---------- validating what the AI proposed (again, in the app) ----------
+function coachCleanSpec(s){
+  if(!s || typeof s !== 'object') return null;
+  const n = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+  const txt = v => typeof v === 'string' ? v.replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+  const per = v => (v === 'day' || v === 'week' || v === 'month') ? v : null;
+  const mult = { day: 1, week: 7, month: 31 };
+  if(s.type === 'amount'){
+    const info = AMOUNT_MEASURES[s.measure]; if(!info) return null;
+    const p = s.measure === 'sleep' ? 'day' : per(s.period); const t = n(s.target);
+    const cap = { steps: 100000, distance: 100, exercise_minutes: 600, sleep: 14, mindfulness: 600 }[s.measure];
+    if(!p || !(t > 0) || t > cap * mult[p]) return null;
+    return { type: 'amount', measure: s.measure, period: p, target: t, amount_mode: p === 'day' ? 'daily' : (s.amount_mode === 'daily' ? 'daily' : 'cumulative'), distance_unit: s.distance_unit === 'km' ? 'km' : (s.distance_unit === 'mi' ? 'mi' : null) };
+  }
+  if(s.type === 'workout' || s.type === 'custom'){
+    const p = per(s.period); const t = n(s.times); const title = txt(s.title);
+    if(!p || !(t >= 1) || t > { day: 10, week: 21, month: 93 }[p]) return null;
+    if(s.type === 'custom' && !title) return null;
+    const types = Array.isArray(s.workout_types) ? s.workout_types.filter(x => typeof x === 'string' && WORKOUT_TYPE_LABEL[x]).slice(0, 6) : [];
+    return { type: s.type, title, period: p, times: Math.round(t), workout_types: s.type === 'workout' ? types : [] };
+  }
+  if(s.type === 'withhold'){
+    const title = txt(s.title); if(!title) return null;
+    return { type: 'withhold', title, period: per(s.period) || 'day' };
+  }
+  if(s.type === 'water'){
+    if(s.method === 'manual'){ const oz = n(s.daily_oz); if(!(oz >= 16 && oz <= 300)) return null; return { type: 'water', method: 'manual', daily_oz: Math.round(oz) }; }
+    if(s.sex !== 'male' && s.sex !== 'female') return null;
+    const preg = ['none', 'pregnant', 'breastfeeding_0_6_months', 'breastfeeding_7_12_months'].indexOf(s.pregnancy) >= 0 && s.sex === 'female' ? s.pregnancy : 'none';
+    const ex = n(s.exercise_minutes_per_day);
+    return { type: 'water', method: 'calculate', sex: s.sex, pregnancy: preg, exercise_minutes_per_day: ex === null ? 0 : Math.max(0, Math.min(300, Math.round(ex))) };
+  }
+  if(s.type === 'nutrition'){
+    if(s.method === 'manual'){
+      const cal = n(s.calories); if(!(cal >= 1200 && cal <= 6000)) return null;
+      const f = (v, max) => { const x = n(v); return (x !== null && x >= 0 && x <= max) ? Math.round(x) : null; };
+      return { type: 'nutrition', method: 'manual', calories: Math.round(cal), protein_g: f(s.protein_g, 500), fat_g: f(s.fat_g, 400), carbs_g: f(s.carbs_g, 1000) };
+    }
+    const age = n(s.age), h = n(s.height_cm), w = n(s.weight_kg);
+    if((s.sex !== 'male' && s.sex !== 'female') || ['inactive', 'low_active', 'active', 'very_active'].indexOf(s.activity) < 0 || ['lose', 'maintain', 'gain'].indexOf(s.direction) < 0) return null;
+    if(!(age >= 19 && age <= 100) || !(h >= 120 && h <= 230) || !(w >= 35 && w <= 270)) return null;
+    const preg = ['none', 'pregnant', 'breastfeeding_0_6_months', 'breastfeeding_7_12_months'].indexOf(s.pregnancy) >= 0 && s.sex === 'female' ? s.pregnancy : 'none';
+    return { type: 'nutrition', method: 'calculate', sex: s.sex, age: Math.round(age), height_cm: h, weight_kg: w, activity: s.activity, direction: s.direction, pregnancy: preg };
+  }
+  if(s.type === 'body'){
+    if(!BODY_MEASURES[s.measure]) return null;
+    const a = n(s.start), b = n(s.target); if(!(a > 0) || !(b > 0)) return null;
+    const range = { weight: [30, 300], lean_mass: [20, 150], body_fat: [3, 60], bmi: [12, 60], resting_hr: [30, 120] }[s.measure];
+    if(a < range[0] || a > range[1] || b < range[0] || b > range[1]) return null;
+    if(s.measure === 'weight' && b < a * 0.6) return null;
+    if(({ body_fat: 8, bmi: 18.5, resting_hr: 40 })[s.measure] > b) return null;
+    return { type: 'body', measure: s.measure, start: a, target: b };
+  }
+  return null;
+}
+
+// ---------- turning a proposal into the same draft the forms build ----------
+const COACH_PREG = { none: 'none', pregnant: 'pregnant', breastfeeding_0_6_months: 'bf_early', breastfeeding_7_12_months: 'bf_late' };
+function coachNutritionFields(s){
+  const f = { sex: s.sex, age: String(s.age), activity: s.activity, direction: s.direction, pregnancy: COACH_PREG[s.pregnancy] || 'none' };
+  if(nutritionUnits === 'us'){
+    const totalIn = s.height_cm / 2.54, ft = Math.floor(totalIn / 12);
+    f.heightFt = String(ft); f.heightIn = String(Math.round((totalIn - ft * 12) * 10) / 10);
+    f.weightLb = String(Math.round(s.weight_kg * 2.20462 * 10) / 10);
+  } else { f.heightCm = String(s.height_cm); f.weightKg = String(s.weight_kg); }
+  return f;
+}
+function coachWaterOz(s){
+  if(s.method === 'manual') return s.daily_oz;
+  const grp = s.sex === 'male' ? 'male' : (s.pregnancy === 'pregnant' ? 'pregnant' : (String(s.pregnancy).indexOf('breastfeeding') === 0 ? 'lactating' : 'female'));
+  return Math.round(WATER_BASE_L[grp] * 33.814) + Math.round(((s.exercise_minutes_per_day || 0) / 30) * 12);
+}
+function coachPeriodWord(p){ return { day: 'per day', week: 'per week', month: 'per month' }[p] || ''; }
+function coachSpecLines(s){
+  const fmt = v => Number(v).toLocaleString('en-US');
+  if(s.type === 'amount'){
+    const info = AMOUNT_MEASURES[s.measure];
+    if(s.measure === 'sleep') return { icon: info.emoji, title: 'Sleep', detail: fmt(s.target) + ' hours per night' };
+    const unit = s.measure === 'steps' ? 'steps' : s.measure === 'distance' ? (s.distance_unit || (nutritionUnits === 'us' ? 'mi' : 'km')) : 'min';
+    const mode = s.period === 'day' ? '' : (s.amount_mode === 'daily' ? ', every day' : ', in total');
+    return { icon: info.emoji, title: info.label, detail: fmt(s.target) + ' ' + unit + ' ' + coachPeriodWord(s.period) + mode };
+  }
+  if(s.type === 'workout'){
+    const title = s.title || autoWorkoutTitleFor(s.workout_types || []);
+    const types = (title === 'Workouts' || s.title) ? (s.workout_types || []).map(workoutTypeLabel).join(', ') : '';
+    return { icon: '🏋️', title, detail: s.times + (s.times === 1 ? ' workout ' : ' workouts ') + coachPeriodWord(s.period) + (types ? ' (' + types + ')' : '') };
+  }
+  if(s.type === 'custom') return { icon: '✅', title: s.title, detail: s.times + (s.times === 1 ? ' time ' : ' times ') + coachPeriodWord(s.period) };
+  if(s.type === 'withhold') return { icon: '🛡️', title: s.title, detail: 'Tracks your days since your last slip' };
+  if(s.type === 'water'){
+    const oz = coachWaterOz(s);
+    return { icon: '💧', title: 'Water', detail: oz + ' fl oz per day' + (s.method === 'calculate' ? ' (calculated for you)' : '') };
+  }
+  if(s.type === 'nutrition'){
+    if(s.method === 'manual'){
+      const bits = ['Calories ' + fmt(s.calories) + ' kcal'];
+      if(s.protein_g) bits.push('Protein ' + s.protein_g + ' g'); if(s.fat_g) bits.push('Fat ' + s.fat_g + ' g'); if(s.carbs_g) bits.push('Carbs ' + s.carbs_g + ' g');
+      return { icon: '🥗', title: 'Nutrition', detail: bits.join(' · ') };
+    }
+    const r = calculateDRI(coachNutritionFields(s));
+    return { icon: '🥗', title: 'Nutrition (calculated for you)', detail: fmt(r.calories) + ' kcal · protein ' + r.proteinG + ' g · fat ' + r.fatG + ' g · carbs ' + r.carbG + ' g' };
+  }
+  if(s.type === 'body'){
+    const b = BODY_MEASURES[s.measure], u = bodyUnitLabel(s.measure);
+    return { icon: b.emoji, title: b.label, detail: bodyToDisplay(s.measure, s.start) + ' → ' + bodyToDisplay(s.measure, s.target) + (u ? ' ' + u : '') };
+  }
+  return { icon: '🎯', title: 'Goal', detail: '' };
+}
+
+function coachDuplicateOf(s){
+  const sameTitle = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  let hit = null;
+  if(s.type === 'amount') hit = goals.find(g => g.category === 'steps' && g.metrics[0] && g.metrics[0].key === s.measure);
+  else if(s.type === 'workout') hit = goals.find(g => g.category === 'custom' && g.metrics[0] && g.metrics[0].key === 'workout' && sameTitle(g.title, s.title || autoWorkoutTitleFor(s.workout_types || [])));
+  else if(s.type === 'custom') hit = goals.find(g => g.category === 'custom' && g.metrics[0] && g.metrics[0].key === 'custom' && sameTitle(g.title, s.title));
+  else if(s.type === 'withhold') hit = goals.find(g => g.category === 'withhold' && sameTitle(g.title, s.title));
+  else if(s.type === 'water') hit = goals.find(g => g.category === 'water');
+  else if(s.type === 'nutrition') hit = goals.find(g => g.category === 'nutrition');
+  else if(s.type === 'body') hit = goals.find(g => g.category === 'body' && g.metrics[0] && g.metrics[0].key === s.measure);
+  return hit ? hit.title : null;
+}
+
+function coachBuildDraft(s){
+  const base = { group: null, workout: false, workoutTypes: [], wtMode: 'any', metrics: [] };
+  const abs = [];
+  if(s.type === 'amount'){
+    const info = AMOUNT_MEASURES[s.measure];
+    const unit = s.measure === 'distance' ? (s.distance_unit || (nutritionUnits === 'us' ? 'mi' : 'km')) : info.unit;
+    const m = { key: s.measure, label: info.label, unit, value: s.target, enabled: true, motivation: false, abs, perPeriod: true, periodLabel: s.period, stepsMode: s.amount_mode, customDays: null, workoutTypes: [] };
+    return { title: info.title, draft: Object.assign(base, { category: 'steps', measure: s.measure, period: s.period, stepsMode: s.amount_mode, metrics: [m] }) };
+  }
+  if(s.type === 'workout' || s.type === 'custom'){
+    const isW = s.type === 'workout';
+    const types = isW ? (s.workout_types || []).slice() : [];
+    const d = Object.assign(base, { category: 'custom', workout: isW, workoutTypes: types, wtMode: types.length ? 'some' : 'any', period: s.period });
+    let title = s.title;
+    if(isW && !title) title = autoWorkoutTitleFor(types);
+    d.title = title; d.titleTouched = true;
+    d.metrics = [{ key: isW ? 'workout' : 'custom', label: title, unit: 'x / ' + periodNounFor(s.period), value: s.times, enabled: true, motivation: false, abs, periodLabel: s.period, customDays: null, workoutTypes: types }];
+    return { title, draft: d };
+  }
+  if(s.type === 'withhold'){
+    const d = Object.assign(base, { category: 'withhold', period: s.period, title: s.title });
+    d.metrics = [{ key: 'withhold', label: s.title, unit: 'day streak', value: 1, enabled: true, motivation: false, abs, periodLabel: s.period }];
+    return { title: s.title, draft: d };
+  }
+  if(s.type === 'water'){
+    const d = Object.assign(base, { category: 'water' });
+    d.metrics = [{ key: 'water', label: 'Water', unit: 'fl oz', value: coachWaterOz(s), enabled: true, motivation: false, abs, perPeriod: true, periodLabel: 'day' }];
+    return { title: 'Water Goal', draft: d };
+  }
+  if(s.type === 'nutrition'){
+    const d = Object.assign(base, { category: 'nutrition' });
+    if(s.method === 'manual'){
+      d.manualNutrition = true;
+      const mk = (key, label, unit, v) => ({ key, label, unit, value: v || 0, originalValue: null, enabled: !!v, motivation: false, abs: [] });
+      d.metrics = [mk('calories', 'Calories', 'kcal', s.calories), mk('protein', 'Protein', 'g', s.protein_g), mk('fat', 'Fat', 'g', s.fat_g), mk('carbs', 'Carbs', 'g', s.carbs_g),
+        { key: 'sugar', label: 'Sugar limit', unit: 'g', value: 50, originalValue: 50, enabled: false, motivation: false, abs: [] }];
+    } else {
+      Object.assign(d, coachNutritionFields(s));
+      const r = calculateDRI(d);
+      d.driResult = r;
+      d.nutritionInputs = { sex: d.sex, age: d.age, activity: d.activity, pregnancy: d.pregnancy, direction: d.direction, units: nutritionUnits,
+        heightFt: d.heightFt, heightIn: d.heightIn, weightLb: d.weightLb, heightCm: d.heightCm, weightKg: d.weightKg };
+      d.metrics = [
+        { key: 'calories', label: 'Calories', unit: 'kcal', value: r.calories, originalValue: r.calories, enabled: true, motivation: false, abs: [] },
+        { key: 'protein', label: 'Protein', unit: 'g', value: r.proteinG, originalValue: r.proteinG, enabled: true, motivation: false, abs: [] },
+        { key: 'fat', label: 'Fat', unit: 'g', value: r.fatG, originalValue: r.fatG, enabled: true, motivation: false, abs: [] },
+        { key: 'carbs', label: 'Carbs', unit: 'g', value: r.carbG, originalValue: r.carbG, enabled: true, motivation: false, abs: [] },
+        { key: 'sugar', label: 'Sugar limit', unit: 'g', value: 50, originalValue: 50, enabled: false, motivation: false, abs: [] }
+      ];
+    }
+    return { title: 'Nutrition Goals', draft: d };
+  }
+  if(s.type === 'body'){
+    const b = BODY_MEASURES[s.measure];
+    const d = Object.assign(base, { category: 'body', measure: s.measure });
+    d.metrics = [{ key: s.measure, label: b.label, unit: b.unit, value: s.target, startValue: s.start, enabled: true, motivation: false, abs, periodLabel: 'day' }];
+    return { title: b.title, draft: d };
+  }
+  return null;
+}
+function autoWorkoutTitleFor(t){
+  if(t.length === 1) return workoutTypeLabel(t[0]);
+  if(t.length === 2 && t.includes('traditionalStrengthTraining') && t.includes('functionalStrengthTraining')) return 'Strength';
+  return 'Workouts';
+}
+
+async function coachConfirm(i){
+  if(!coach || coach.saving) return;
+  const it = coach.thread[i];
+  if(!it || it.kind !== 'card' || it.state !== 'pending') return;
+  coach.saving = true; it.state = 'saving'; coachDraw();
+  const results = [];
+  coachSaving = true;
+  try{
+    for(const s of it.specs){
+      const dup = coachDuplicateOf(s);
+      if(dup){ results.push({ status: 'skipped', why: 'You already have "' + dup + '", so I left it as it is.' }); continue; }
+      let ok = false;
+      try{
+        const built = coachBuildDraft(s);
+        if(built){ draft = built.draft; ok = (await saveGoalAndFinish(built.title)) === true; }
+      }catch(e){ ok = false; }
+      results.push({ status: ok ? 'saved' : 'failed' });
+    }
+  } finally { coachSaving = false; draft = null; }
+  if(!coach) return;
+  coach.saving = false;
+  it.state = 'done'; it.results = results;
+  const saved = results.filter(r => r.status === 'saved').length;
+  const failed = results.filter(r => r.status === 'failed').length;
+  let msg;
+  if(saved && !failed) msg = saved === 1 ? "Done! Your goal is added 🎉 You can log it from Home." : "Done! I added " + saved + " goals 🎉 You can log them from Home.";
+  else if(saved) msg = 'I added ' + saved + ', but ' + failed + " didn't save. You can add the other from Home with the regular screens.";
+  else if(failed) msg = "Sorry, that didn't save. Please try again, or use the regular screens.";
+  else msg = "Those were already on your list, so nothing new was added.";
+  coach.thread.push({ kind: 'bot', text: msg });
+  coach.thread.push({ kind: 'done' });
+  coach.history.push({ role: 'assistant', content: '[The person confirmed the card. ' + saved + ' goal(s) were added.]' });
+  coachDraw();
+}
+
 function startFirstGoalFromOnboarding(){
   finishOnboarding();
-  startNewGoal();
+  if(coachAvailable) openCoach("onboarding"); else startNewGoal();
 }
 
 // ---------------------------------------------------------------------
@@ -3368,6 +3867,7 @@ function render(view, payload){
   else if(view === 'challenge-new-invite') app.innerHTML = viewChallengeNewInvite();
   else if(view === 'challenge-detail') app.innerHTML = viewChallengeDetail();
   else if(view === 'challenge-manage') app.innerHTML = viewChallengeManage();
+  else if(view === 'coach') app.innerHTML = viewCoach();
   renderNav();
   animateCountUps();
   if(view !== lastRenderedView) window.scrollTo(0,0);
@@ -3398,6 +3898,7 @@ let currentView = 'dashboard';
 function renderNav(){
   const nav = document.getElementById('bottom-nav');
   if(!nav) return;
+  nav.style.display = currentView === 'coach' ? 'none' : '';
   const onHome = currentView !== 'profile' && currentView !== 'supporting' && currentView.indexOf('challenge') !== 0;
   nav.innerHTML = `
     <button class="nav-item ${onHome?'active':''}" onclick="goHome()">
@@ -3455,7 +3956,10 @@ function viewDashboard(){
         <div style="margin-bottom:18px;">${ringIcon(64, '#B7C2A6', 0)}</div>
         <h2>Your first goal is one tap away</h2>
         <p style="margin-left:auto; margin-right:auto;">Nutrition, steps, quitting something, or your own thing entirely — pick whatever's actually on your mind, and decide who should have your back on it.</p>
-        <button class="btn btn-primary" onclick="startNewGoal()">Add a goal</button>
+        ${coachAvailable ? `
+          <button class="btn btn-primary" onclick="openCoach('onboarding')">💬 Set up with the goal coach</button>
+          <div style="margin-top:10px;"><button class="btn btn-ghost" onclick="startNewGoal()">Add a goal myself</button></div>
+        ` : `<button class="btn btn-primary" onclick="startNewGoal()">Add a goal</button>`}
       </div>
     `;
   }
@@ -4489,6 +4993,9 @@ function viewCategory(){
         <div class="step-sub">${challengeMode ? 'The same choices as a personal goal. Everyone in the challenge gets the same target.' : isFirstGoal ? "Let's build your first one together — pick whichever's actually on your mind." : 'You can set up as many goals as you want, one at a time.'}</div>
       </div>
     </div>
+    ${coachAvailable && !challengeMode ? `
+      <button class="coach-entry" onclick="openCoach('${goals.length ? 'add' : 'onboarding'}')">💬 <strong>Rather just chat?</strong> Tell the goal coach what you want and it will set it up for you.</button>
+    ` : ''}
     ${isFirstGoal ? `
       <div class="tip-card" style="align-items:flex-start;">
         <span class="tip-text">👋 We'll walk you through this one step by step. Keep an eye out for the glowing spots below — they're pointing at what to do next.</span>
@@ -5158,7 +5665,7 @@ async function saveGoalAndFinish(titleOverride){
     return;
   }
 
-  showToast('Saving goal…');
+  if(!coachSaving) showToast('Saving goal…');
   const { data: goalRow, error: gErr } = await sbClient.from('goals').insert({
     user_id: currentUser.id, category: clientCategoryToDb(category), label: title,
     period_type: periodType, custom_period_days: customPeriodDays
@@ -5179,6 +5686,7 @@ async function saveGoalAndFinish(titleOverride){
   }
   await createPendingAbInvites(savedMetrics);
   await loadGoalsFromSupabase();
+  if(coachSaving){ draft = null; return true; }
   showToast('Goal saved 🎉');
   draft = null;
   render('dashboard');
