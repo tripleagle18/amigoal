@@ -202,6 +202,74 @@ try{ var _C = window.Capacitor; if(_C && typeof _C.isNativePlatform === 'functio
     margin-left: 8px;
   }
 
+
+  /* ===== Redesign (update 6) ===== */
+  .hint{ font-size:12.5px; color:var(--muted); line-height:1.45; }
+  .gc2{ background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px 16px 14px; box-shadow:var(--shadow); margin-bottom:12px; cursor:pointer; transition:transform .1s ease; }
+  .gc2:active{ transform:scale(0.99); }
+  .gc2-top{ display:flex; align-items:center; gap:12px; }
+  .gc2-main{ flex:1; min-width:0; }
+  .gc2-title{ font-family:'Poppins',sans-serif; font-weight:700; font-size:16px; color:var(--navy); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .gc2-chip{ display:inline-flex; align-items:center; gap:4px; font-family:'Inter',sans-serif; font-size:10.5px; font-weight:700; color:#3F7F1F; background:rgba(111,191,62,0.16); border-radius:999px; padding:2px 8px; }
+  .gc2-week{ display:flex; gap:5px; margin-top:7px; }
+  .gc2-day{ width:20px; height:20px; border-radius:6px; background:#E9ECE0; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:#8A93A6; }
+  .gc2-day.hit{ background:var(--green); color:#fff; }
+  .gc2-day.today{ box-shadow:0 0 0 2px var(--navy) inset; }
+  .gc2-day.future{ opacity:.45; }
+  .gc2-streak{ display:flex; align-items:center; gap:6px; margin-top:10px; font-size:13px; font-weight:700; color:var(--navy); }
+  .gc2-streak svg{ flex:none; }
+  .gc2-meta{ margin-top:10px; font-size:13px; color:var(--muted); }
+  .gc2 .progress-wrap{ margin-top:10px; }
+  .gc2 .progress-track{ height:6px; box-shadow:none; }
+  .gc2 .time-remaining-wrap{ margin-top:6px; }
+  .gc2 .time-remaining-track{ height:4px; }
+  .tp-card{ background:var(--navy); color:#fff; border-radius:18px; padding:16px 18px; margin-bottom:14px; box-shadow:var(--shadow); }
+  .tp-row{ display:flex; align-items:baseline; justify-content:space-between; }
+  .tp-title{ font-family:'Poppins',sans-serif; font-weight:700; font-size:15px; }
+  .tp-count{ font-size:13px; opacity:.85; }
+  .tp-big{ font-family:'Poppins',sans-serif; font-weight:800; font-size:28px; }
+  .tp-bar{ height:8px; border-radius:999px; background:rgba(255,255,255,.18); margin-top:10px; overflow:hidden; }
+  .tp-bar > div{ height:100%; background:var(--green); border-radius:999px; }
+  .newgoal-btn{ width:100%; border:2px dashed #C9D1BC; background:transparent; color:var(--navy); font-weight:700; font-size:15px; border-radius:16px; padding:14px; cursor:pointer; margin-top:2px; }
+  .ch-top{ display:flex; justify-content:flex-end; margin:0 0 10px; }
+  .ch-newpill{ border:1.5px solid var(--line); background:var(--card); color:var(--navy); font-weight:700; font-size:13px; border-radius:999px; padding:7px 14px; cursor:pointer; }
+  .chc{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px 14px; box-shadow:var(--shadow); margin-bottom:10px; cursor:pointer; }
+  .chc-row{ display:flex; align-items:center; gap:12px; }
+  .chc-badge{ width:40px; height:40px; border-radius:12px; background:rgba(27,42,84,.08); color:var(--navy); display:flex; align-items:center; justify-content:center; flex:none; }
+  .chc-main{ flex:1; min-width:0; }
+  .chc-title{ font-family:'Poppins',sans-serif; font-weight:700; font-size:15px; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chc-sub{ font-size:12.5px; color:var(--muted); margin-top:1px; }
+  .chc-pill{ font-size:12px; font-weight:800; border-radius:999px; padding:5px 10px; background:#E9ECE0; color:#5B6478; white-space:nowrap; }
+  .chc-pill.lead{ background:#DDF3C4; color:#3F7F1F; }
+  .chc-bar{ height:4px; border-radius:999px; background:#E9ECE0; margin-top:10px; overflow:hidden; }
+  .chc-bar > div{ height:100%; background:var(--green); border-radius:999px; }
+  .chc-day{ font-size:11px; color:var(--muted); margin-top:4px; font-weight:600; }
+  .chd-gear{ background:none; border:none; color:var(--navy); cursor:pointer; padding:8px; }
+  .chd-row2{ display:flex; align-items:center; justify-content:space-between; margin:12px 0 10px; gap:10px; }
+  .chd-datepill{ display:flex; align-items:center; background:var(--card); border:1.5px solid var(--line); border-radius:999px; padding:2px; }
+  .chd-datepill button{ width:34px; height:34px; border:none; background:none; font-size:20px; color:var(--navy); cursor:pointer; border-radius:50%; }
+  .chd-datepill button:disabled{ opacity:.3; cursor:default; }
+  .chd-datepill span{ font-weight:700; font-size:14px; color:var(--navy); padding:0 6px; min-width:96px; text-align:center; }
+  .chd-ptsbadge{ background:var(--navy); color:#fff; font-family:'Poppins',sans-serif; font-weight:800; font-size:15px; border-radius:999px; padding:8px 16px; }
+  .chd-icon{ width:34px; height:34px; border-radius:10px; background:rgba(27,42,84,.07); color:var(--navy); display:flex; align-items:center; justify-content:center; flex:none; }
+  .chd-name{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chd-hint{ font-size:12.5px; color:var(--muted); margin:0 0 8px; }
+  .lb-rank{ color:var(--navy); }
+  .lb-avatar{ background:var(--navy) !important; }
+  .lb-caret{ color:var(--muted); flex:none; }
+  .leaderboard-head{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:8px; }
+  .leaderboard-head .tot{ font-size:12px; font-weight:600; color:var(--muted); }
+  .setup-ai{ background:var(--navy); color:#fff; border-radius:18px; padding:18px; margin-bottom:12px; box-shadow:var(--shadow); }
+  .setup-ai .badge{ display:inline-block; background:var(--green); color:var(--navy-deep); font-size:11px; font-weight:800; border-radius:999px; padding:3px 10px; margin-bottom:8px; }
+  .setup-ai h3{ font-family:'Poppins',sans-serif; font-size:18px; margin:0 0 6px; color:#fff; }
+  .setup-ai p{ margin:0 0 14px; font-size:13.5px; line-height:1.5; opacity:.9; }
+  .setup-ai .btn{ width:100%; }
+  .setup-man{ background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:var(--shadow); cursor:pointer; text-align:left; width:100%; display:block; }
+  .setup-man h3{ font-family:'Poppins',sans-serif; font-size:17px; margin:0 0 6px; color:var(--navy); }
+  .setup-man p{ margin:0 0 10px; font-size:13.5px; color:var(--muted); line-height:1.5; }
+  .setup-chips{ display:flex; flex-wrap:wrap; gap:6px; }
+  .setup-chips span{ font-size:12px; font-weight:600; color:var(--navy); background:#EEF1E6; border-radius:999px; padding:5px 10px; }
+
   .btn{
     border: none;
     border-radius: 10px;
@@ -1459,7 +1527,7 @@ try{ var _C = window.Capacitor; if(_C && typeof _C.isNativePlatform === 'functio
   .coach-entry{ display:block; width:100%; text-align:left; background:var(--card); border:1.5px dashed var(--green); border-radius:var(--radius); padding:13px 14px; margin:0 0 14px; font-size:14px; line-height:1.4; color:var(--ink); cursor:pointer; }
 </style>
 </head>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <body>
 
@@ -1691,11 +1759,23 @@ function dbMetricToClient(mr, goalRow, metricAbsMap){
 
 // A log row that came from Apple Health is tagged external_source = 'apple_health'.
 function hkSrc(l){ return l && l.external_source === 'apple_health' ? 'health' : 'manual'; }
-// For a day that has Apple Health numbers, those numbers are the truth: typed amounts for that
-// day (still stored) are ignored so nothing is counted twice.
-function healthWins(entries){
+// Amount goals (steps, minutes, sleep...): for each day, keep whichever is higher - the Apple Health
+// total or the typed total - so nothing is counted twice and a typed number never lowers a day.
+// Typed rows stay stored either way.
+function healthWins(entries, key){
+  key = key || 'value';
   const hd = new Set(entries.filter(e => e.source === 'health').map(e => e.date));
-  return hd.size ? entries.filter(e => e.source === 'health' || !hd.has(e.date)) : entries;
+  if(!hd.size) return entries;
+  const tot = {};
+  entries.forEach(e => {
+    const t = tot[e.date] || (tot[e.date] = { h:0, m:0 });
+    (e.source === 'health' ? (t.h += parseFloat(e[key]) || 0) : (t.m += parseFloat(e[key]) || 0));
+  });
+  return entries.filter(e => {
+    if(!hd.has(e.date)) return true;
+    const t = tot[e.date];
+    return t.m > t.h ? e.source !== 'health' : e.source === 'health';
+  });
 }
 function dbGoalToClient(row, ext){
   ext = ext || {};
@@ -1709,9 +1789,9 @@ function dbGoalToClient(row, ext){
     const m = dbMetricToClient(mr, row, ext.metricAbs);
     const logs = (mr.goal_metric_logs || []).slice().sort((a,b) => a.log_date < b.log_date ? -1 : 1);
     if(mr.metric_type === 'water'){
-      waterLog = healthWins(logs.map(l => ({ id: l.id, date: l.log_date, amount: l.value, loggedAt: new Date(l.logged_at).getTime(), source: hkSrc(l), ref: l.external_ref || null })));
+      waterLog = logs.map(l => ({ id: l.id, date: l.log_date, amount: l.value, loggedAt: new Date(l.logged_at).getTime(), source: hkSrc(l), ref: l.external_ref || null }));
     } else if(isAmountMeasure(mr.metric_type)){
-      stepsLog = healthWins(logs.map(l => ({ id: l.id, date: l.log_date, value: l.value, loggedAt: new Date(l.logged_at).getTime(), source: hkSrc(l), ref: l.external_ref || null })));
+      stepsLog = healthWins(logs.map(l => ({ id: l.id, date: l.log_date, value: l.value, loggedAt: new Date(l.logged_at).getTime(), source: hkSrc(l), ref: l.external_ref || null })), 'value');
     } else if(isBodyMeasure(mr.metric_type)){
       bodyLog = logs.filter(l => l.value !== null && l.value !== undefined).map(l => ({ id: l.id, date: l.log_date, value: parseFloat(l.value), loggedAt: new Date(l.logged_at).getTime(), source: hkSrc(l), ref: l.external_ref || null }));
       bodyLog.sort((a,b) => a.date === b.date ? a.loggedAt - b.loggedAt : (a.date < b.date ? -1 : 1));
@@ -2290,16 +2370,26 @@ function proceedAfterAuth(){
   }
 }
 
+// Everything the app needs after sign-in. These requests do not depend on each other, so they run
+// at the same time (launch time = the slowest one, not all six added up). Linking challenge items
+// to goals needs both goals and challenges, so it runs after they have all arrived.
+async function loadEverythingAfterAuth(){
+  await Promise.all([
+    loadGoalsFromSupabase(),
+    loadSupportingRelationships(),
+    loadMyAbInvites(),
+    loadChallenges({ noLink: true }),
+    loadFuelfamLink(),
+    loadRandomCelebrationPool()
+  ]);
+  await autoLinkChallengeItems();
+}
+
 async function checkAuthAndProceed(){
   const { data } = await sbClient.auth.getSession();
   if(data.session){
     currentUser = data.session.user;
-    await loadGoalsFromSupabase();
-    await loadSupportingRelationships();
-    await loadMyAbInvites();
-    await loadChallenges();
-    await loadFuelfamLink();
-    await loadRandomCelebrationPool();
+    await loadEverythingAfterAuth();
     proceedAfterAuth();
   } else {
     showAuthScreen('login');
@@ -2375,12 +2465,7 @@ async function submitSignUp(){
     // Email confirmation is off for this project — signed in immediately.
     currentUser = data.session.user;
     hideAuthScreen();
-    await loadGoalsFromSupabase();
-    await loadSupportingRelationships();
-    await loadMyAbInvites();
-    await loadChallenges();
-    await loadFuelfamLink();
-    await loadRandomCelebrationPool();
+    await loadEverythingAfterAuth();
     proceedAfterAuth();
   } else {
     // signUp() itself decided to withhold a session and would normally ask
@@ -2396,12 +2481,7 @@ async function submitSignUp(){
     if(loginData?.session){
       currentUser = loginData.session.user;
       hideAuthScreen();
-      await loadGoalsFromSupabase();
-      await loadSupportingRelationships();
-      await loadMyAbInvites();
-      await loadChallenges();
-      await loadFuelfamLink();
-      await loadRandomCelebrationPool();
+      await loadEverythingAfterAuth();
       proceedAfterAuth();
     } else {
       // Genuinely could not get a session — now it's a real dead end worth
@@ -2423,12 +2503,7 @@ async function submitLogIn(){
 
   currentUser = data.session.user;
   hideAuthScreen();
-  await loadGoalsFromSupabase();
-  await loadSupportingRelationships();
-  await loadMyAbInvites();
-  await loadChallenges();
-  await loadFuelfamLink();
-  await loadRandomCelebrationPool();
+  await loadEverythingAfterAuth();
   proceedAfterAuth();
 }
 
@@ -4133,11 +4208,11 @@ function profileFoodHealthHtml(){
           ${fuelfamLink ? `<option value="fuelfam" ${v==='fuelfam'?'selected':''}>FuelFam</option>` : ''}
           <option value="none" ${v==='none'?'selected':''}>Only what I type</option>
         </select>
-        <div class="hint" style="margin-top:4px;">One automatic source at a time, so nothing is counted twice. Things you type always add on top.</div>
+        <div class="hint" style="margin-top:4px; font-size:12px; line-height:1.4;">One automatic source at a time, so nothing is counted twice. Things you type always add on top.</div>
       </div>`; }).join('')}
     ${(nutriState.seenApps || []).length ? `<div style="font-size:13.5px; margin:10px 0 4px;">Apps found in Health</div>
       ${nutriState.seenApps.map(a => `<label style="display:flex; gap:8px; align-items:center; font-size:14px; padding:3px 0;"><input type="checkbox" ${(nutriState.excluded || []).includes(a) ? '' : 'checked'} onchange="toggleHkApp(${jsAttr(a)})"> ${healthEsc(a)}</label>`).join('')}
-      <div class="hint">Untick an app to leave its numbers out.</div>` : ''}
+      <div class="hint" style="font-size:12px; line-height:1.4;">Untick an app to leave its numbers out.</div>` : ''}
     <div style="margin-top:12px; font-size:13.5px;">
       <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" ${nutriState.auto !== false ? 'checked' : ''} onchange="setAutoTargets(this.checked)"> Update my nutrition targets when my weight changes</label>
       <div class="hint" style="margin:4px 0 8px;">Checked about once a week. You'll see what changed and can undo it.</div>
@@ -4757,10 +4832,23 @@ function viewDashboard(){
   return `
     ${digestBanner}
     ${hasTimeBarGoal ? tipCardHtml('time_bar', "That thin bar under your progress shows how much time's left before the goal's current period expires — it shifts from green to amber to red as the deadline gets close. Once you've hit the target, it switches to a simple \u2705 Done instead.") : ''}
+    ${todayProgressCardHtml(visibleGoals)}
     ${cards}
     ${hiddenGoalsToggleHtml(hiddenGoals)}
-    <button class="btn btn-ghost btn-block" onclick="startNewGoal()" style="margin-top:8px;">Add another goal</button>
+    <button class="newgoal-btn" onclick="startNewGoal()">+ New goal</button>
   `;
+}
+function todayProgressCardHtml(list){
+  const tracked = list.filter(g => g.category !== 'withhold' && g.category !== 'body');
+  if(!tracked.length) return '';
+  const done = tracked.filter(g => goalProgressPct(g) >= 100).length;
+  const pct = Math.round(done / tracked.length * 100);
+  return `
+    <div class="tp-card">
+      <div class="tp-row"><span class="tp-title">Today's progress</span><span class="tp-count">${done} of ${tracked.length} completed</span></div>
+      <div class="tp-row" style="margin-top:4px;"><span class="tp-big">${pct}%</span></div>
+      <div class="tp-bar"><div style="width:${pct}%;"></div></div>
+    </div>`;
 }
 
 // ---------------------------------------------------------------------
@@ -4886,6 +4974,71 @@ function jsAttr(str){
 function streakLabel(count, periodLabel, label){
   return `${streakUnitNoun(periodLabel, count)} 🔥 ${label ? label + ' ' : ''}Streak`;
 }
+
+// Flat vector icons used by the redesigned screens.
+const V_ICONS = {
+  flame:'<path d="M12 2.500s5.500 4.500 5.500 10a5.500 5.500 0 01-11 0c0-2.200 1-3.600 2.200-4.800.2 1.800 1 2.800 2 3.200C10.300 7.700 10.600 5 12 2.500z"/>',
+  drop:'<path d="M12 3C9.500 7.500 6 10.500 6 14.500a6 6 0 0012 0C18 10.500 14.500 7.500 12 3z"/>',
+  dumbbell:'<path d="M6.500 7v10M3.500 9.500v5M17.500 7v10M20.500 9.500v5M6.500 12h11"/>',
+  wheat:'<path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l8-8"/>',
+  avocado:'<path d="M12 3c3 0 5 3 5.500 6.500.5 4-1 11.500-5.500 11.500S6.500 14 7 10c.5-4 2-7 5-7z"/><circle cx="12" cy="14" r="2.200"/>',
+  cube:'<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12v9M12 12L4 7.500"/>',
+  steps:'<path d="M4 17h16v2H4zM5 17V9l4 2 3-3 4 3v6"/>',
+  scale:'<path d="M5 4h14l1.500 16h-17z"/><path d="M9 9a3 3 0 016 0"/>',
+  moon:'<path d="M20 14.500A8 8 0 119.500 4a6.500 6.500 0 0010.500 10.500z"/>',
+  check:'<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+  ban:'<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>',
+  target:'<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.500"/><circle cx="12" cy="12" r="1"/>',
+  trophy:'<path d="M8 4h8v5a4 4 0 01-8 0zM5 5h3v2a2 2 0 01-3-2zM19 5h-3v2a2 2 0 003-2zM12 13v4M8 20h8"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800"/>',
+  chevron:'<path d="M9 6l6 6-6 6"/>',
+  link:'<path d="M10 14a4 4 0 005.700 0l3-3a4 4 0 00-5.700-5.700l-1 1M14 10a4 4 0 00-5.700 0l-3 3a4 4 0 005.700 5.700l1-1"/>',
+  heart:'<path d="M12 20s-7-4.500-7-10a4 4 0 017-2.500A4 4 0 0119 10c0 5.500-7 10-7 10z"/>'
+};
+function vIcon(name, size, color, fill){
+  size = size || 20;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill ? (color || 'currentColor') : 'none'}" stroke="${color || 'currentColor'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${V_ICONS[name] || V_ICONS.target}</svg>`;
+}
+function itemIconName(item){
+  if(item.category === 'nutrition') return { calories:'flame', protein:'dumbbell', fat:'avocado', carbs:'wheat', sugar:'cube' }[item.metricKey] || 'flame';
+  if(item.category === 'water') return 'drop';
+  if(item.category === 'steps') return item.metricKey === 'sleep' ? 'moon' : (item.metricKey === 'mindfulness' ? 'heart' : 'steps');
+  if(item.category === 'body') return 'scale';
+  if(item.metricKey === 'workout') return 'dumbbell';
+  if(item.category === 'withhold') return 'ban';
+  if(item.category === 'custom') return 'check';
+  return 'target';
+}
+// Was this goal "hit" on one calendar day? Used for the little week squares on the home cards.
+function goalDayHit(g, d){
+  try{
+    ensureLogArrays(g);
+    const created = dateKey(new Date(g.createdAt || Date.now()));
+    if(d < created || d > todayKey()) return false;
+    if(g.category === 'withhold') return !(g.slipLog || []).some(e => e.date === d);
+    if(g.category === 'nutrition') return !!nutritionDayAccomplished(g, d);
+    if(g.category === 'water'){ const t = waterGoalTarget(g); return t > 0 && isNutritionMetricAccomplished('water', waterTotalOnDate(g, d), t); }
+    if(g.category === 'body') return (g.bodyLog || []).some(e => e.date === d);
+    if(g.category === 'steps'){
+      const m = g.metrics[0], v = sumInRange(g.stepsLog, d, d, 'value'), t = parseFloat(m.value) || 0;
+      return m.stepsMode === 'daily' ? (t > 0 && v >= t) : v > 0;
+    }
+    return (g.customLog || []).some(e => e.date === d);
+  }catch(e){ return false; }
+}
+function goalWeekSquaresHtml(g){
+  const mon = startOfWeek(new Date()), today = todayKey(), letters = ['M','T','W','T','F','S','S'];
+  return `<div class="gc2-week">${letters.map((L, i) => {
+    const d = dateKey(addDays(mon, i));
+    const cls = (goalDayHit(g, d) ? 'hit ' : '') + (d === today ? 'today ' : '') + (d > today ? 'future' : '');
+    return `<div class="gc2-day ${cls}">${L}</div>`;
+  }).join('')}</div>`;
+}
+function goalHasHealth(g){
+  const h = e => e && (e.source === 'health' || e.hk);
+  return [g.stepsLog, g.waterLog, g.customLog, g.bodyLog, g.foodLog].some(a => (a || []).some(h));
+}
+
 function goalCardHtml(g){
   ensureLogArrays(g);
   const accent = CATEGORY_ACCENT[g.category] || 'var(--navy)';
@@ -4893,16 +5046,15 @@ function goalCardHtml(g){
     const streak = withholdStreakDays(g);
     const sColor = streakColor(streak);
     return `
-      <div class="goal-card" style="border-left: 4px solid ${sColor}; border-top-left-radius:6px; border-bottom-left-radius:6px;" onclick="openGoalStatsModal(${jsAttr(g.id)})">
-        <div>${ringIcon(48, sColor, Math.min(1, streak/30))}</div>
-        <div class="info">
-          <h3>${g.title}</h3>
-          <div class="streak-headline" style="color:${sColor};">
-            <span class="streak-headline-num count-up" data-target="${streak}">0</span>
-            <span class="streak-headline-word">${streakLabel(streak, 'day')}</span>
-            ${streak > 0 ? `<button class="streak-share-btn" style="color:${sColor};" onclick="event.stopPropagation(); openShareSheet(${streak}, 'day', ${jsAttr(g.title)})" aria-label="Share streak">🔗</button>` : ''}
+      <div class="gc2" onclick="openGoalStatsModal(${jsAttr(g.id)})">
+        <div class="gc2-top">
+          <div>${ringIcon(44, sColor, Math.min(1, streak/30))}</div>
+          <div class="gc2-main">
+            <div class="gc2-title">${g.title}</div>
+            ${goalWeekSquaresHtml(g)}
           </div>
         </div>
+        <div class="gc2-streak" style="color:${sColor};">${vIcon('flame', 16, sColor, true)}<span class="count-up" data-target="${streak}">0</span> ${streakLabel(streak, 'day').replace(' 🔥 ', ' · ')}${streak > 0 ? `<button class="streak-share-btn" style="color:${sColor};" onclick="event.stopPropagation(); openShareSheet(${streak}, 'day', ${jsAttr(g.title)})" aria-label="Share streak">${vIcon('link', 15)}</button>` : ''}</div>
       </div>
     `;
   }
@@ -4928,26 +5080,25 @@ function goalCardHtml(g){
   const hColor = headline ? streakColor(headline.streak) : accent;
 
   return `
-    <div class="goal-card" style="border-left: 4px solid ${accent}; border-top-left-radius:6px; border-bottom-left-radius:6px;" onclick="openGoalStatsModal(${jsAttr(g.id)})">
-      <div>${ringIcon(48, accent, pct/100, true)}</div>
-      <div class="info">
-        <h3>${g.title}</h3>
-        ${headline && headline.streak > 0 ? `
-          <div class="streak-headline" style="color:${hColor};">
-            <span class="streak-headline-num count-up" data-target="${headline.streak}">0</span>
-            <span class="streak-headline-word">${headline.word}</span>
-            <button class="streak-share-btn" style="color:${hColor};" onclick="event.stopPropagation(); openShareSheet(${headline.streak}, '${headline.unit}', ${jsAttr(g.title)})" aria-label="Share streak">🔗</button>
-          </div>
-        ` : `<div class="meta">${bodyMetaText(g) || enabledMetrics.map(m => m.label).join(' · ') || 'No metrics enabled'}</div>`}
-        <div class="progress-wrap">
-          <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:${accent};"></div></div>
-          <div class="progress-label">
-            <span>${progressLabelText(g, pct)}</span>
-            <span class="pct" style="${pct>=100?'color:var(--green-deep);':''}">${pct}%${pct>=100?' ✅':''}</span>
-          </div>
+    <div class="gc2" onclick="openGoalStatsModal(${jsAttr(g.id)})">
+      <div class="gc2-top">
+        <div>${ringIcon(44, accent, pct/100, true)}</div>
+        <div class="gc2-main">
+          <div class="gc2-title">${g.title}${goalHasHealth(g) ? `<span class="gc2-chip">${vIcon('heart', 11, '#3F7F1F', true)} Health</span>` : ''}</div>
+          ${goalWeekSquaresHtml(g)}
         </div>
-        ${goalTimeBarHtml(g)}
       </div>
+      ${headline && headline.streak > 0 ? `
+        <div class="gc2-streak" style="color:${hColor};">${vIcon('flame', 16, hColor, true)}<span class="count-up" data-target="${headline.streak}">0</span> ${String(headline.word).replace(' 🔥 ', ' · ')}<button class="streak-share-btn" style="color:${hColor};" onclick="event.stopPropagation(); openShareSheet(${headline.streak}, '${headline.unit}', ${jsAttr(g.title)})" aria-label="Share streak">${vIcon('link', 15)}</button></div>
+      ` : `<div class="gc2-meta">${bodyMetaText(g) || enabledMetrics.map(m => m.label).join(' · ') || 'No metrics enabled'}</div>`}
+      <div class="progress-wrap">
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:${accent};"></div></div>
+        <div class="progress-label">
+          <span>${progressLabelText(g, pct)}</span>
+          <span class="pct" style="${pct>=100?'color:var(--green-deep);':''}">${pct}%${pct>=100?' ✅':''}</span>
+        </div>
+      </div>
+      ${goalTimeBarHtml(g)}
     </div>
   `;
 }
@@ -5755,15 +5906,18 @@ function startManualGoal(){
   draft = { category:null, metrics: [] };
   render('category');
 }
-function setupChoiceCardsHtml(aiOnclick, manualOnclick, aiDesc, manualDesc){
+function setupChoiceCardsHtml(aiOnclick, manualOnclick, aiDesc, manualDesc, chips){
   return `
-    <button class="category-option" onclick="${aiOnclick}" style="border-color:var(--green);">
-      <div class="icon" style="background:${withOpacity('#6FBF3E', 0.16)}; font-size:24px;">💬</div>
-      <div><h3>AI chat</h3><p>${aiDesc}</p></div>
-    </button>
-    <button class="category-option" onclick="${manualOnclick}">
-      <div class="icon" style="background:${withOpacity('#1B2A54', 0.1)}; font-size:24px;">✍️</div>
-      <div><h3>Manual set up</h3><p>${manualDesc}</p></div>
+    <div class="setup-ai">
+      <span class="badge">Easiest</span>
+      <h3>AI chat</h3>
+      <p>${aiDesc}</p>
+      <button class="btn btn-primary" onclick="${aiOnclick}">Start chatting</button>
+    </div>
+    <button class="setup-man" onclick="${manualOnclick}">
+      <h3>Manual set up</h3>
+      <p>${manualDesc}</p>
+      ${chips ? `<div class="setup-chips">${['Custom','Nutrition','Water','Steps and activity','Body and health','Sleep and mindfulness','Withhold or abstain'].map(c => `<span>${c}</span>`).join('')}</div>` : ''}
     </button>`;
 }
 function viewSetupChoice(){
@@ -5778,7 +5932,7 @@ function viewSetupChoice(){
     <div class="category-grid">
       ${setupChoiceCardsHtml("openCoach('" + (goals.length ? 'add' : 'onboarding') + "', 'goal')", 'startManualGoal()',
         'It will ask you questions and set up your goal for you. It can also help connect Apple Health when a goal can use it.',
-        'Pick a type (custom, nutrition, water, steps and activity, body and health, sleep and mindfulness, or withhold) and fill in the details yourself.')}
+        'Pick a type and fill in the details yourself.', true)}
     </div>`;
 }
 function viewChallengeSetupChoice(){
@@ -7440,11 +7594,17 @@ function miniMetricRowHtml(label, value, target, unit, key, streak){
   const pct = target > 0 ? Math.min(100, Math.round((value/target)*100)) : 0;
   const style = metricStyle(key);
   const sColor = streakColor(streak||0);
+  // Nutrition and water use the real in-range rule (not value >= target), so a sugar LIMIT
+  // that was blown past never shows a check; steps and others keep the simple >= target check.
+  const ranged = !!NUTRITION_TOLERANCE[key];
+  const hit = ranged ? isNutritionMetricAccomplished(key, value, target) : pct >= 100;
+  const over = ranged && target > 0 && value > nutritionAccomplishedRange(key, target).upper;
+  const mark = hit ? '✅' : (over ? '<span style="color:var(--danger); font-weight:700;">over</span>' : '');
   return `
     <div class="mini-metric-row">
       <div class="mini-metric-top">
         <span class="name">${style.emoji} ${label}</span>
-        <span class="amt">${Math.round(value*10)/10} / ${target} ${unit} ${pct>=100 ? '✅' : ''}</span>
+        <span class="amt">${Math.round(value*10)/10} / ${target} ${unit} ${mark}</span>
       </div>
       <div class="mini-track"><div class="mini-fill" style="width:${pct}%; background:${style.color};"></div></div>
       ${streak > 0 ? `<div class="mini-metric-streak" style="color:${sColor};">${streak} ${streakLabel(streak, 'day')}</div>` : ''}
@@ -8495,6 +8655,12 @@ function itemEmoji(item){
   return { custom:'✅', withhold:'🚫' }[item.category] || '🎯';
 }
 function chFmt(n){ return Number(n).toLocaleString(undefined, { maximumFractionDigits: 1 }); }
+// Short one-line name for a tracking row (the full target wording stays on the manage screen).
+function challengeItemShortLabel(item){
+  if(item.personal) return item.label;
+  if(item.category === 'withhold') return item.label + ' — no slipping';
+  return challengeItemTargetLabel(item);
+}
 function challengeItemTargetLabel(item){
   const per = (item.periodLabel === 'custom' && parseInt(item.customDays) > 0) ? parseInt(item.customDays) + ' days' : periodNounFor(item.periodLabel);
   const types = (item.workoutTypes && item.workoutTypes.length) ? ` (${workoutTypesSummary(item.workoutTypes)})` : '';
@@ -9050,23 +9216,31 @@ function viewChallenges(){
     `;
   }
   const cards = myChallenges.map(challengeCardHtml).join('');
-  return `${cards}<button class="btn btn-ghost btn-block" onclick="startNewChallenge()" style="margin-top:8px;">Create another challenge</button>`;
+  return `<div class="ch-top"><button class="ch-newpill" onclick="startNewChallenge()">+ Create or Join</button></div>${cards}`;
 }
 function challengeCardHtml(ch){
   const status = challengeStatus(ch);
   const board = challengeLeaderboard(ch);
   const meIdx = board.findIndex(p => p.userId === currentUser.id);
-  const statusText = status.phase === 'upcoming' ? `Starts in ${status.days}d`
-    : status.phase === 'ended' ? 'Challenge ended'
-    : `${status.days}d left`;
+  const totalDays = daysBetweenKeys(ch.startDate, ch.endDate) + 1;
+  const dayNum = status.phase === 'upcoming' ? 0 : Math.min(totalDays, Math.max(1, daysBetweenKeys(ch.startDate, todayKey()) + 1));
+  const statusText = status.phase === 'upcoming' ? `starts in ${status.days}d` : status.phase === 'ended' ? 'ended' : `${status.days}d left`;
+  const first = ch.items && ch.items[0];
+  const icon = (ch.items && ch.items.length === 1 && first) ? itemIconName(first) : 'trophy';
+  const pillTxt = meIdx >= 0 ? `#${meIdx+1} · ${board[meIdx].points} pts` : '';
+  const dayTxt = status.phase === 'upcoming' ? `Starts in ${status.days}d` : (status.phase === 'ended' ? `Ended · ${totalDays} days` : `Day ${dayNum} of ${totalDays}`);
   return `
-    <div class="goal-card" style="border-left: 4px solid var(--navy); border-top-left-radius:6px; border-bottom-left-radius:6px;" onclick="openChallengeDetail(${jsAttr(ch.id)})">
-      <div class="challenge-card-emoji">🏆</div>
-      <div class="info">
-        <h3>${ch.title}</h3>
-        <div class="meta">${challengeSummaryLabel(ch)} · ${board.length} ${board.length===1?'player':'players'}</div>
-        <div class="meta" style="margin-top:4px;">${statusText}${meIdx>=0 ? ` · You're #${meIdx+1} with ${board[meIdx].points} pts` : ''}</div>
+    <div class="chc" onclick="openChallengeDetail(${jsAttr(ch.id)})">
+      <div class="chc-row">
+        <div class="chc-badge">${vIcon(icon, 22)}</div>
+        <div class="chc-main">
+          <div class="chc-title">${ch.title}</div>
+          <div class="chc-sub">${board.length} ${board.length===1?'player':'players'} · ${statusText}</div>
+        </div>
+        ${pillTxt ? `<div class="chc-pill ${meIdx === 0 && (board[0].points > 0 || board.length === 1) ? 'lead' : ''}">${pillTxt}</div>` : ''}
       </div>
+      <div class="chc-bar"><div style="width:${Math.round(dayNum / Math.max(1,totalDays) * 100)}%;"></div></div>
+      <div class="chc-day">${dayTxt}</div>
     </div>
   `;
 }
@@ -9323,15 +9497,16 @@ function challengeDayItemRowHtml(ch, item, userId, date, canEdit){
     <div class="chd-item">
       <div class="chd-row" ${canEdit ? `onclick="chToggleItem(${jsAttr(item.id)})" style="cursor:pointer;"` : ''}>
         <div class="chd-check ${info.done ? 'done' : ''}">${info.done ? '✓' : ''}</div>
+        <div class="chd-icon">${vIcon(itemIconName(item), 19)}</div>
         <div class="chd-main">
-          <div class="chd-name">${itemEmoji(item)} ${challengeItemTargetLabel(item)}</div>
-          <div class="chd-note">${info.note}</div>
+          <div class="chd-name">${challengeItemShortLabel(item)}</div>
+          ${/^Needs your own target/.test(info.note) ? '<div class="chd-hint" style="margin:2px 0 0;">Needs your own target</div>' : ''}
         </div>
         <div class="chd-pts ${info.pts > 0 ? 'on' : ''}">${info.pts > 0 ? '+' + info.pts : '0'}<span> pt${info.pts === 1 ? '' : 's'}</span></div>
-        ${canEdit ? `<div class="chd-caret">${open ? '▴' : '▾'}</div>` : ''}
+        ${canEdit ? `<div class="chd-caret">${vIcon('chevron', 16)}</div>` : ''}
       </div>
       ${open && needsSetup ? `<div class="chd-log"><div class="hint" style="margin:0 0 8px;">This item uses your own target, so you need a ${item.category === 'water' ? 'water' : 'nutrition'} goal first. Until then it earns no points.</div><button class="btn btn-primary btn-block" onclick="openChallengeSetupModal('${item.category === 'water' ? 'water' : 'nutrition'}', ${jsAttr(ch.title)})">Set up my targets</button></div>` : ''}
-      ${open && !needsSetup ? `<div class="chd-log">${found ? `<div class="hint" style="margin:0 0 8px;">🔗 Linked to your goal “${found.goal.title}” — logging here updates it too.</div>` : ''}${challengeItemLogBoxHtml(ch, item, date)}</div>` : ''}
+      ${open && !needsSetup ? `<div class="chd-log"><div class="chd-hint">${info.note}</div>${found ? `<div class="hint" style="margin:0 0 8px;">🔗 Linked to your goal “${found.goal.title}” — logging here updates it too.</div>` : ''}${challengeItemLogBoxHtml(ch, item, date)}</div>` : ''}
     </div>`;
 }
 function viewChallengeDetail(){
@@ -9359,33 +9534,27 @@ function viewChallengeDetail(){
     <div class="wizard-head">
       <div class="back-btn" onclick="render('challenges')">${chevron()}</div>
       <div style="flex:1; min-width:0;">
-        <div class="step-title">🏆 ${ch.title}</div>
+        <div class="step-title">${ch.title}</div>
         <div class="step-sub">${metaTxt}</div>
       </div>
-      ${isCreator ? `<div class="back-btn" style="transform:none;" aria-label="Manage" onclick="openChallengeManage(${jsAttr(ch.id)})">⚙️</div>` : ''}
+      ${isCreator ? `<button class="chd-gear" aria-label="Manage" onclick="openChallengeManage(${jsAttr(ch.id)})">${vIcon('gear', 22)}</button>` : ''}
     </div>
 
     ${challengeLeaderboardCardHtml(ch, board, viewId)}
 
-    <div class="chd-days">
-      <button class="chd-arrow" aria-label="Previous day" ${day <= first ? 'disabled' : ''} onclick="chShiftDay(-1)">‹</button>
-      <div class="chd-daymid" ${day !== last ? 'onclick="chGoToday()" style="cursor:pointer;"' : ''}>
-        <div class="chd-daytitle">${chDayLabel(day)}</div>
-        <div class="chd-daysub">${chDayDateLabel(day)}${day !== last ? ' · tap for today' : ''}</div>
+    <div class="chd-row2">
+      <div class="chd-datepill">
+        <button aria-label="Previous day" ${day <= first ? 'disabled' : ''} onclick="chShiftDay(-1)">‹</button>
+        <span ${day !== last ? 'onclick="chGoToday()" style="cursor:pointer;"' : ''}>${chDayDateLabel(day)}</span>
+        <button aria-label="Next day" ${day >= last ? 'disabled' : ''} onclick="chShiftDay(1)">›</button>
       </div>
-      <button class="chd-arrow" aria-label="Next day" ${day >= last ? 'disabled' : ''} onclick="chShiftDay(1)">›</button>
-    </div>
-
-    <div class="chd-summary">
-      <span>${mine ? 'Your points' : who + '’s points'} ${day === todayKey() ? 'today' : 'on this day'}</span>
-      <b>${dayPts}</b>
+      <div class="chd-ptsbadge">${dayPts} pt${dayPts === 1 ? '' : 's'}</div>
     </div>
     ${lockedNote ? `<div class="hint" style="margin:0 2px 8px;">${lockedNote}</div>` : ''}
 
     <div class="chd-list">
       ${ch.items.map(it => challengeDayItemRowHtml(ch, it, viewId, day, canEdit)).join('')}
     </div>
-    ${canEdit ? `<div class="hint" style="margin:6px 2px 0;">Tap an item to log it.</div>` : ''}
 
     ${challengeHowPointsWorkHtml(true)}
 
@@ -9407,23 +9576,22 @@ function viewChallengeDetail(){
 // Leaderboard = the only place total points show. Tap a person to see
 // what they earned on the day you're looking at.
 function challengeLeaderboardCardHtml(ch, board, selectedId){
-  const medals = ['🥇','🥈','🥉'];
   const maxPts = Math.max(1, ...board.map(p => p.points));
   return `
     <div class="leaderboard-card">
-      <div class="leaderboard-card-title">🏆 Leaderboard <span style="font-weight:500; font-size:12px; color:var(--muted);">· total points · tap a name to see their day</span></div>
+      <div class="leaderboard-head"><div class="leaderboard-card-title" style="margin:0;">Leaderboard</div><span class="tot">Total pts</span></div>
       ${board.map((p,i) => `
         <div class="lb-row ${p.userId===selectedId ? 'is-me' : ''}" style="cursor:pointer;" onclick="chPickUser(${jsAttr(p.userId)})">
-          <div class="lb-rank ${i<3?'medal':''}">${i<3 ? medals[i] : (i+1)}</div>
-          <div class="lb-avatar" style="background:${avatarColor(p.displayName)};">${(p.displayName||'?').trim().charAt(0).toUpperCase()}</div>
+          <div class="lb-rank">${i+1}</div>
+          <div class="lb-avatar">${(p.displayName||'?').trim().charAt(0).toUpperCase()}</div>
           <div class="lb-main">
             <div class="lb-name">${p.displayName}${p.userId===currentUser.id ? '<span class="you-tag">YOU</span>' : ''}</div>
-            <div class="lb-bar-track"><div class="lb-bar-fill" style="width:${Math.max(4, p.points/maxPts*100)}%; background:${i===0 ? '#E8B923' : 'var(--green)'};"></div></div>
+            <div class="lb-bar-track"><div class="lb-bar-fill" style="width:${Math.max(4, p.points/maxPts*100)}%; background:${i===0 ? 'var(--green)' : '#B9C3A8'};"></div></div>
           </div>
           <div class="lb-points-wrap">
             <div class="lb-points">${p.points}</div>
-            <div class="lb-points-label">pts</div>
           </div>
+          <div class="lb-caret">${vIcon('chevron', 16)}</div>
         </div>
       `).join('')}
     </div>
