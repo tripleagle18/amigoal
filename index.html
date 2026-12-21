@@ -216,6 +216,13 @@ try{ var _C = window.Capacitor; if(_C && typeof _C.isNativePlatform === 'functio
   .gc2-day.hit{ background:var(--green); color:#fff; }
   .gc2-day.today{ box-shadow:0 0 0 2px var(--navy) inset; }
   .gc2-day.future{ opacity:.45; }
+  .gc2-day.long{ width:19px; height:19px; font-size:9px; border-radius:5px; }
+  .gc2-cal-grid{ display:grid; gap:3px; margin-top:8px; }
+  .gc2-cal{ width:14px; height:14px; border-radius:4px; background:#E9ECE0; }
+  .gc2-cal.blank{ background:transparent; }
+  .gc2-cal.hit{ background:var(--green); }
+  .gc2-cal.today{ box-shadow:0 0 0 2px var(--navy) inset; }
+  .gc2-cal.future{ opacity:.45; }
   .gc2-streak{ display:flex; align-items:center; gap:6px; margin-top:10px; font-size:13px; font-weight:700; color:var(--navy); }
   .gc2-streak svg{ flex:none; }
   .gc2-meta{ margin-top:10px; font-size:13px; color:var(--muted); }
@@ -4831,8 +4838,7 @@ function viewDashboard(){
   const hasTimeBarGoal = visibleGoals.some(g => g.category !== 'withhold' && g.category !== 'body');
   return `
     ${digestBanner}
-    ${hasTimeBarGoal ? tipCardHtml('time_bar', "That thin bar under your progress shows how much time's left before the goal's current period expires — it shifts from green to amber to red as the deadline gets close. Once you've hit the target, it switches to a simple \u2705 Done instead.") : ''}
-    ${todayProgressCardHtml(visibleGoals)}
+    ${hasTimeBarGoal ? tipCardHtml('time_bar2', "The small line under your progress shows how much time is left before the goal's current period ends (it turns red when the deadline is close). Once you've hit the target it says Done. The little calendar shows the days you did it.") : ''}
     ${cards}
     ${hiddenGoalsToggleHtml(hiddenGoals)}
     <button class="newgoal-btn" onclick="startNewGoal()">+ New goal</button>
@@ -5034,6 +5040,49 @@ function goalWeekSquaresHtml(g){
     return `<div class="gc2-day ${cls}">${L}</div>`;
   }).join('')}</div>`;
 }
+// The little calendar on a goal card matches the goal's own time length:
+// daily or weekly = Mon-Sun squares; monthly = a month calendar of small boxes for the goal's
+// current month-cycle; a custom length of N days = N boxes; very long goals (a year, etc.) =
+// 12 boxes, each one a slice of the cycle, lit if anything was done in that slice.
+function goalPeriodGridHtml(g){
+  try{
+    const m = g.metrics && g.metrics[0];
+    const label = m && m.periodLabel;
+    const simple = !m || g.category === 'nutrition' || g.category === 'water' || g.category === 'withhold' || g.category === 'body' || !label || label === 'day' || label === 'week';
+    if(simple) return goalWeekSquaresHtml(g);
+    const win = getPeriodWindow(g, m);
+    const start = parseDateKey(win.start), n = Math.round((parseDateKey(win.end) - start) / 86400000) + 1;
+    const today = todayKey();
+    const dayCls = d => (goalDayHit(g, d) ? 'hit ' : '') + (d === today ? 'today ' : '') + (d > today ? 'future' : '');
+    if(n > 62){
+      // long goal: 12 slices
+      const parts = 12, out = [];
+      for(let i = 0; i < parts; i++){
+        const a = Math.floor(i * n / parts), b = Math.floor((i + 1) * n / parts) - 1;
+        let hit = false, has = false, isNow = false;
+        for(let k = a; k <= b; k++){
+          const d = dateKey(addDays(start, k));
+          if(d === today) isNow = true;
+          if(d <= today) has = true;
+          if(!hit && goalDayHit(g, d)) hit = true;
+        }
+        const L = addDays(start, a).toLocaleDateString(undefined, { month: 'narrow' });
+        out.push(`<div class="gc2-day long ${hit ? 'hit' : ''} ${isNow ? 'today' : ''} ${has ? '' : 'future'}">${L}</div>`);
+      }
+      return `<div class="gc2-week" style="gap:4px;">${out.join('')}</div>`;
+    }
+    const cells = [];
+    // a calendar-looking month: line the first day up under its weekday
+    const lead = label === 'month' ? (start.getDay() + 6) % 7 : 0;
+    for(let i = 0; i < lead; i++) cells.push('<div class="gc2-cal blank"></div>');
+    for(let k = 0; k < n; k++){
+      const d = dateKey(addDays(start, k));
+      cells.push(`<div class="gc2-cal ${dayCls(d)}"></div>`);
+    }
+    const cols = (label === 'month' || n > 14) ? 7 : n;
+    return `<div class="gc2-cal-grid" style="grid-template-columns:repeat(${cols}, 14px);">${cells.join('')}</div>`;
+  }catch(e){ return goalWeekSquaresHtml(g); }
+}
 function goalHasHealth(g){
   const h = e => e && (e.source === 'health' || e.hk);
   return [g.stepsLog, g.waterLog, g.customLog, g.bodyLog, g.foodLog].some(a => (a || []).some(h));
@@ -5051,7 +5100,7 @@ function goalCardHtml(g){
           <div>${ringIcon(44, sColor, Math.min(1, streak/30))}</div>
           <div class="gc2-main">
             <div class="gc2-title">${g.title}</div>
-            ${goalWeekSquaresHtml(g)}
+            ${goalPeriodGridHtml(g)}
           </div>
         </div>
         <div class="gc2-streak" style="color:${sColor};">${vIcon('flame', 16, sColor, true)}<span class="count-up" data-target="${streak}">0</span> ${streakLabel(streak, 'day').replace(' 🔥 ', ' · ')}${streak > 0 ? `<button class="streak-share-btn" style="color:${sColor};" onclick="event.stopPropagation(); openShareSheet(${streak}, 'day', ${jsAttr(g.title)})" aria-label="Share streak">${vIcon('link', 15)}</button>` : ''}</div>
@@ -5085,7 +5134,7 @@ function goalCardHtml(g){
         <div>${ringIcon(44, accent, pct/100, true)}</div>
         <div class="gc2-main">
           <div class="gc2-title">${g.title}${goalHasHealth(g) ? `<span class="gc2-chip">${vIcon('heart', 11, '#3F7F1F', true)} Health</span>` : ''}</div>
-          ${goalWeekSquaresHtml(g)}
+          ${goalPeriodGridHtml(g)}
         </div>
       </div>
       ${headline && headline.streak > 0 ? `
@@ -5145,26 +5194,13 @@ function formatTimeRemaining(ms){
   return `${Math.max(1, mins)}m left`;
 }
 function goalTimeBarHtml(g){
+  // Just a small line of text now (no second bar): time left, or Done.
   if(g.category === 'withhold' || g.category === 'body') return '';
   const pct = goalProgressPct(g);
-  const periodWord = periodWordFor(g);
-  if(pct >= 100){
-    return `
-      <div class="time-remaining-wrap">
-        <div class="time-remaining-track"><div class="time-remaining-fill" style="width:100%; background:var(--green);"></div></div>
-        <div class="time-remaining-label" style="color:var(--green-deep);">✅ Done ${periodWord}</div>
-      </div>
-    `;
-  }
+  if(pct >= 100) return `<div class="time-remaining-label" style="color:var(--green-deep); margin-top:6px;">Done ${periodWordFor(g)}</div>`;
   const info = goalTimeRemainingInfo(g);
-  const fractionPct = Math.round(info.fraction * 100);
-  const color = info.fraction <= 0.2 ? 'var(--danger)' : info.fraction <= 0.5 ? 'var(--c-fat)' : 'var(--green)';
-  return `
-    <div class="time-remaining-wrap">
-      <div class="time-remaining-track"><div class="time-remaining-fill" style="width:${fractionPct}%; background:${color};"></div></div>
-      <div class="time-remaining-label">⏳ ${formatTimeRemaining(info.remainingMs)}</div>
-    </div>
-  `;
+  const color = info.fraction <= 0.2 ? 'var(--danger)' : 'var(--muted)';
+  return `<div class="time-remaining-label" style="color:${color}; margin-top:6px;">${formatTimeRemaining(info.remainingMs)}</div>`;
 }
 // DATE / PERIOD HELPERS — local-timezone date math (per the "user's own
 // device timezone" decision). Used by both progress calculation and the
