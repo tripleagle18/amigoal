@@ -1542,6 +1542,50 @@ try{ var _C = window.Capacitor; if(_C && typeof _C.isNativePlatform === 'functio
   .coach-inv-row select{ border:1.5px solid var(--line); border-radius:10px; padding:9px 8px; font-size:14px; background:#fff; }
   .coach-inv-row input{ flex:1; min-width:0; border:1.5px solid var(--line); border-radius:10px; padding:9px 10px; font-size:16px; background:#fff; color:var(--ink); outline:none; }
   .coach-entry{ display:block; width:100%; text-align:left; background:var(--card); border:1.5px dashed var(--green); border-radius:var(--radius); padding:13px 14px; margin:0 0 14px; font-size:14px; line-height:1.4; color:var(--ink); cursor:pointer; }
+
+  /* ---- Crews ---- */
+  @keyframes crew-fall{ to{ transform: translateY(105vh) rotate(540deg); opacity:.9; } }
+  .crew-seg{ display:flex; background:#E9ECE0; border-radius:12px; padding:3px; margin:0 0 14px; }
+  .crew-seg button{ flex:1; border:0; background:transparent; padding:9px 0; border-radius:10px; font-weight:800; color:#5B6478; font-size:14px; }
+  .crew-seg button.on{ background:#fff; color:var(--navy); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .crew-step{ display:flex; align-items:center; gap:18px; }
+  .crew-step button{ width:44px; height:44px; border-radius:12px; border:1.5px solid var(--line); background:#fff; font-size:22px; font-weight:800; color:var(--navy); }
+  .crew-step span{ font-size:26px; font-weight:800; color:var(--navy); min-width:30px; text-align:center; }
+  .crew-note{ background:#FFF6DD; border:1px solid #F1DFA6; color:#6B5410; border-radius:12px; padding:10px 12px; font-size:13.5px; line-height:1.45; margin-bottom:12px; }
+  .crew-slot{ display:flex; align-items:center; justify-content:space-between; border:1.5px dashed var(--line); border-radius:12px; padding:12px; margin-bottom:8px; color:#8A91A3; font-size:14px; }
+  .crew-slot.f{ border-style:solid; border-color:#BFE3A0; background:#F1FAE8; color:var(--navy); font-weight:700; }
+  .crew-x{ border:0; background:transparent; font-size:16px; color:#8A91A3; padding:4px 8px; }
+  .crew-lock{ font-size:12px; font-weight:800; color:#8A91A3; }
+  .crew-pick-row{ display:flex; align-items:center; justify-content:space-between; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:8px; }
+  .crew-plus{ width:30px; height:30px; border-radius:50%; background:var(--green); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; }
+  .crew-banner{ display:flex; justify-content:space-between; align-items:center; background:#DDF3C4; color:#2F6B14; border-radius:12px; padding:11px 14px; margin-bottom:12px; font-size:14px; cursor:pointer; }
+  .crew-meter{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:12px; }
+  .crew-meter-top{ display:flex; justify-content:space-between; gap:10px; margin-bottom:8px; font-size:14px; color:var(--navy); }
+  .crew-mems{ display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:10px; }
+  .crew-mem{ flex:none; display:flex; flex-direction:column; align-items:center; gap:4px; border:1px solid var(--line); background:var(--card); border-radius:14px; padding:8px 10px; min-width:76px; }
+  .crew-mem.full{ border-color:#8CCB5A; background:#F1FAE8; }
+  .crew-av{ width:34px; height:34px; border-radius:50%; background:var(--navy); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; }
+  .crew-mem-name{ font-size:12px; font-weight:700; color:var(--navy); max-width:70px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .crew-chip{ font-size:11px; font-weight:800; color:#5B6478; background:#E9ECE0; border-radius:999px; padding:2px 8px; }
+  .crew-chip.on{ background:#DDF3C4; color:#3F7F1F; }
+  .crew-chat-title{ font-weight:800; color:var(--navy); margin:6px 0; }
+  .crew-chat-list{ background:#F6F7F1; border:1px solid var(--line); border-radius:14px; padding:10px; height:42vh; overflow-y:auto; display:flex; flex-direction:column; gap:8px; }
+  .crew-sys{ align-self:center; font-size:12px; color:#8A91A3; text-align:center; }
+  .crew-win{ background:#EAF7DA; border:1px solid #CBE8A8; border-radius:12px; padding:9px 11px; font-size:14px; color:#2F6B14; font-weight:600; }
+  .crew-msg{ background:#fff; border:1px solid var(--line); border-radius:12px; padding:8px 11px; font-size:14px; align-self:flex-start; max-width:88%; }
+  .crew-msg.mine{ align-self:flex-end; background:#E8F0FF; }
+  .crew-msg-top{ display:flex; justify-content:space-between; gap:12px; font-size:12px; color:#5B6478; }
+  .crew-more{ border:0; background:transparent; color:#8A91A3; font-size:16px; padding:0 4px; }
+  .crew-react-row{ display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .crew-react{ border:1px solid var(--line); background:#fff; border-radius:999px; padding:3px 9px; font-size:13px; min-height:0; }
+  .crew-react.on{ background:#DDF3C4; border-color:#8CCB5A; }
+  .crew-input{ display:flex; gap:8px; margin-top:10px; }
+  .crew-input input{ flex:1; border:1.5px solid var(--line); border-radius:12px; padding:11px 12px; font-size:16px; }
+  .crew-input button{ width:46px; border:0; border-radius:12px; background:var(--green); color:#fff; font-size:18px; }
+  .crew-goal-row{ display:flex; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line); text-align:left; }
+  .cb{ width:24px; height:24px; border-radius:7px; border:2px solid var(--line); display:flex; align-items:center; justify-content:center; font-weight:800; color:#fff; flex:none; }
+  .cb.on{ background:var(--green); border-color:var(--green); }
+  .crew-badge{ font-size:64px; margin-bottom:6px; }
 </style>
 </head>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -2382,6 +2426,8 @@ function proceedAfterAuth(){
     processPendingInvite();
   } else if(pendingAcceptChallengeToken){
     processPendingChallengeInvite();
+  } else if(pendingCrewCode){
+    processPendingCrewCode();
   } else {
     maybeShowOnboarding();
   }
@@ -2397,9 +2443,13 @@ async function loadEverythingAfterAuth(){
     loadMyAbInvites(),
     loadChallenges({ noLink: true }),
     loadFuelfamLink(),
-    loadRandomCelebrationPool()
+    loadRandomCelebrationPool(),
+    loadGoalReminders(),
+    loadMyDisplayName()
   ]);
+  await loadCrews();
   await autoLinkChallengeItems();
+  refreshPushTokenIfNeeded();
 }
 
 async function checkAuthAndProceed(){
@@ -4703,6 +4753,7 @@ function goHome(){ draft = null; showHiddenGoals = false; render('dashboard'); }
 let lastRenderedView = null;
 function render(view, payload){
   if(challengeMode && !['category','category-group','nutrition-ask','nutrition-form','nutrition-results','water-ask','water-calc','water-form','challenge-personal','steps-form','custom-form','withhold-form','body-form'].includes(view)) challengeMode = false;
+  if(currentView === 'crew-detail' && view !== 'crew-detail') stopCrewRealtime();
   currentView = view;
   const app = document.getElementById('app');
   if(view === 'dashboard') app.innerHTML = viewDashboard();
@@ -4730,14 +4781,19 @@ function render(view, payload){
   else if(view === 'challenge-new-invite') app.innerHTML = viewChallengeNewInvite();
   else if(view === 'challenge-detail') app.innerHTML = viewChallengeDetail();
   else if(view === 'challenge-manage') app.innerHTML = viewChallengeManage();
+  else if(view === 'crew-new') app.innerHTML = viewCrewNew();
+  else if(view === 'crew-join') app.innerHTML = viewCrewJoin();
+  else if(view === 'crew-pick') app.innerHTML = viewCrewPick();
+  else if(view === 'crew-detail'){ app.innerHTML = viewCrewDetail(); crewRefreshTop(); crewRenderChat(true); }
   else if(view === 'coach') app.innerHTML = viewCoach();
   renderNav();
   animateCountUps();
   if(view !== lastRenderedView) window.scrollTo(0,0);
   lastRenderedView = view;
   scheduleChallengeReconcile();
+  scheduleCrewSync();
   maybeAutoSyncHealth();
-  if(['dashboard', 'challenges', 'challenge-detail'].includes(view)) setTimeout(maybeChallengeSetupPrompt, 700);
+  if(['dashboard', 'challenges', 'challenge-detail'].includes(view) && !(view === 'challenges' && challengesTab === 'crews')) setTimeout(maybeChallengeSetupPrompt, 700);
 }
 function animateCountUps(){
   document.querySelectorAll('.count-up').forEach(el => {
@@ -4763,13 +4819,13 @@ function renderNav(){
   const nav = document.getElementById('bottom-nav');
   if(!nav) return;
   nav.style.display = currentView === 'coach' ? 'none' : '';
-  const onHome = currentView !== 'profile' && currentView !== 'supporting' && currentView.indexOf('challenge') !== 0;
+  const onHome = currentView !== 'profile' && currentView !== 'supporting' && currentView.indexOf('challenge') !== 0 && currentView.indexOf('crew') !== 0;
   nav.innerHTML = `
     <button class="nav-item ${onHome?'active':''}" onclick="goHome()">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4 11.5L12 4l8 7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9a1 1 0 001 1h10a1 1 0 001-1v-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Home
     </button>
-    <button class="nav-item ${currentView.indexOf('challenge')===0?'active':''}" onclick="render('challenges')">
+    <button class="nav-item ${(currentView.indexOf('challenge')===0 || currentView.indexOf('crew')===0)?'active':''}" onclick="render('challenges')">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M8 21h8M12 17v4M6 4h12v3a6 6 0 01-12 0V4z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 5H3v1a4 4 0 004 4M18 5h3v1a4 4 0 01-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Challenges
     </button>
@@ -4800,6 +4856,7 @@ function hiddenGoalsToggleHtml(hiddenGoals){
   `;
 }
 function viewDashboard(){
+  const _crewBanner = (typeof crewPickBanner === 'function' && currentUser) ? crewPickBanner() : '';
   const queuedCount = countAbsByStatus('queued');
   const sentCount = countAbsByStatus('awaiting') + countAbsByStatus('accepted');
   const digestBanner = queuedCount > 0 ? `
@@ -4836,7 +4893,7 @@ function viewDashboard(){
 
   if(visibleGoals.length === 0 && hiddenGoals.length > 0){
     return `
-      ${digestBanner}
+      ${_crewBanner}${digestBanner}
       <div class="empty-state" style="text-align:center;">
         <p>All your goals are currently hidden from this screen.</p>
       </div>
@@ -4847,7 +4904,7 @@ function viewDashboard(){
   const cards = visibleGoals.map(g => goalCardHtml(g)).join('');
   const hasTimeBarGoal = visibleGoals.some(g => g.category !== 'withhold' && g.category !== 'body');
   return `
-    ${digestBanner}
+    ${_crewBanner}${digestBanner}
     ${hasTimeBarGoal ? tipCardHtml('time_bar2', "The small line under your progress shows how much time is left before the goal's current period ends (it turns red when the deadline is close). Once you've hit the target it says Done. The little calendar shows the days you did it.") : ''}
     ${cards}
     ${hiddenGoalsToggleHtml(hiddenGoals)}
@@ -5716,6 +5773,194 @@ function goalStatsAbSectionHtml(g){
     ${metricAbRowsHtml(g.id, m.key)}
   `;
 }
+
+// =======================================================================
+// GOAL REMINDERS (iPhone app push notifications)
+// A reminder is a row in goal_reminders. A scheduled server job checks every 10 minutes and sends a plain
+// notification when a reminder is due and the goal isn't done yet. The text never includes the goal's name.
+// =======================================================================
+let goalReminders = {};   // goal_id -> reminder row
+function reminderSupportedGoal(g){ return g && (g.category === 'custom' || g.category === 'steps' || g.category === 'water'); }
+function pushPlugin(){
+  window._pushRegErr = '';
+  try{
+    const C = window.Capacitor; if(!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform()) return null;
+    const direct = (C.Plugins || {}).PushNotifications;
+    if(direct) return direct;
+    // Newer Capacitor only hands out a plugin object once it is asked for by name.
+    if(typeof C.registerPlugin === 'function'){
+      try{ return C.registerPlugin('PushNotifications'); }catch(e){ window._pushRegErr = 'registerPlugin threw: ' + ((e && e.message) || e); }
+    }
+    return null;
+  }catch(e){ window._pushRegErr = 'pushPlugin threw: ' + ((e && e.message) || e); return null; }
+}
+function pushDebugInfo(){
+  try{
+    const C = window.Capacitor || {};
+    return 'keys=' + Object.keys(C.Plugins || {}).join(',') + '; headers=' + (C.PluginHeaders || []).map(h => h.name).join(',') + '; available=' + (typeof C.isPluginAvailable === 'function' ? C.isPluginAvailable('PushNotifications') : 'n/a') + '; registerPlugin=' + typeof C.registerPlugin + (window._pushRegErr ? '; ' + window._pushRegErr : '');
+  }catch(e){ return 'debug failed'; }
+}
+function isNativeApp(){
+  try{ const C = window.Capacitor; return !!(C && typeof C.isNativePlatform === 'function' && C.isNativePlatform()); }catch(e){ return false; }
+}
+async function loadGoalReminders(){
+  try{
+    if(!currentUser) return;
+    const { data } = await sbClient.from('goal_reminders').select('*').eq('user_id', currentUser.id);
+    goalReminders = {};
+    (data || []).forEach(r => { goalReminders[r.goal_id] = r; });
+  }catch(e){ /* table missing or offline: reminders just show as off */ }
+}
+let _pushListening = false;
+async function saveDeviceToken(token){
+  try{
+    if(!currentUser || !token) return;
+    await sbClient.from('device_tokens').upsert({ user_id: currentUser.id, apns_token: token, platform: 'ios', last_seen_at: new Date().toISOString() }, { onConflict: 'user_id,apns_token' });
+  }catch(e){}
+}
+// Asks iPhone for permission (first time only) and registers this phone so the server can reach it.
+async function ensurePushRegistered(){
+  window._pushDiag = '';
+  const P = pushPlugin();
+  if(!P){ window._pushDiag = 'Push plugin not found. ' + pushDebugInfo(); return 'unavailable'; }
+  const step = async (name, fn) => {
+    try{ return await fn(); }catch(e){ window._pushDiag = 'Push step "' + name + '" failed: ' + ((e && (e.message || e.errorMessage || e.code)) || String(e)); throw e; }
+  };
+  try{
+    let perm = await step('check', () => P.checkPermissions());
+    if(perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await step('ask', () => P.requestPermissions());
+    if(perm.receive !== 'granted'){ window._pushDiag = 'iPhone permission is: ' + perm.receive; return 'denied'; }
+    if(!_pushListening){
+      _pushListening = true;
+      await step('listen', async () => {
+        await P.addListener('registration', ev => { window._pushDiag = 'Phone registered.'; saveDeviceToken(ev && ev.value); });
+        await P.addListener('registrationError', ev => { window._pushDiag = 'Apple registration error: ' + JSON.stringify(ev && (ev.error || ev)); });
+      });
+    }
+    await step('register', () => P.register());
+    if(!window._pushDiag) window._pushDiag = 'Asked Apple to register this phone.';
+    return 'granted';
+  }catch(e){ return 'error'; }
+}
+// On launch: if the person already allowed notifications and has any reminder on, refresh this phone's token quietly.
+async function refreshPushTokenIfNeeded(){
+  try{
+    const P = pushPlugin();
+    if(!P || !Object.values(goalReminders).some(r => r.enabled)) return;
+    const perm = await P.checkPermissions();
+    if(perm.receive === 'granted') await ensurePushRegistered();
+  }catch(e){}
+}
+function reminderPrettyTime(hhmm){
+  const [h, m] = (hhmm || '20:00').split(':').map(Number);
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+function reminderSummaryText(g, r){
+  if(!r || !r.enabled) return 'Off';
+  const daily = g.metrics[0] && g.metrics[0].periodLabel === 'day';
+  if(r.mode === 'percent') return `When ${r.percent_left}% of the time is left`;
+  return daily ? `Every day at ${reminderPrettyTime(r.time_of_day)} if not done` : `Last day at ${reminderPrettyTime(r.time_of_day)} if not done`;
+}
+// When would this reminder go off right now? (used for the preview line)
+function reminderPreviewText(g, mode, pct, hhmm){
+  try{
+    const m = g.metrics[0];
+    const win = getPeriodWindow(g, m);
+    const startMs = parseDateKey(win.start).getTime();
+    const endMs = addDays(parseDateKey(win.end), 1).getTime();
+    let fire;
+    if(mode === 'percent'){
+      fire = new Date(endMs - (endMs - startMs) * (pct / 100));
+      const mins = fire.getHours() * 60 + fire.getMinutes();
+      if(mins < 8 * 60) fire.setHours(8, 0, 0, 0);
+      else if(mins > 21 * 60 + 30) fire.setHours(21, 30, 0, 0);
+    } else {
+      const [h, mm] = (hhmm || '20:00').split(':').map(Number);
+      const dayKey = m.periodLabel === 'day' ? todayKey() : win.end;
+      fire = parseDateKey(dayKey); fire.setHours(h, mm, 0, 0);
+    }
+    const sameDay = dateKey(fire) === todayKey();
+    const when = fire.toLocaleString([], sameDay ? { hour: 'numeric', minute: '2-digit' } : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    return `Right now that means ${sameDay ? 'today at ' : ''}${when}. Reminders are only sent between 8:00 AM and 9:30 PM.`;
+  }catch(e){ return ''; }
+}
+function goalReminderRowHtml(g){
+  if(!reminderSupportedGoal(g)) return '';
+  const r = goalReminders[g.id];
+  const can = isNativeApp();
+  return `
+    <div class="ab-person-row" style="margin-bottom:14px; align-items:center;">
+      <span>🔔 Reminder<br><span style="font-size:12px; color:var(--muted); font-weight:500;">${can ? reminderSummaryText(g, r) : 'Reminders work in the iPhone app'}</span>${window._pushDiag ? `<br><span style="font-size:11px; color:#b45309; font-weight:600;">${String(window._pushDiag).replace(/[<>&]/g,'')}</span>` : ''}</span>
+      ${can ? `<button class="btn btn-ghost" style="padding:6px 14px; font-size:13px;" onclick="openReminderModal(${jsAttr(g.id)})">${r && r.enabled ? 'Change' : 'Set up'}</button>` : ''}
+    </div>
+  `;
+}
+function openReminderModal(goalId){
+  const g = goals.find(x => x.id === goalId); if(!g) return;
+  const r = goalReminders[goalId] || { enabled: true, mode: 'percent', percent_left: 10, time_of_day: '20:00' };
+  const daily = g.metrics[0] && g.metrics[0].periodLabel === 'day';
+  openModal(`
+    <div class="modal-title">🔔 Reminder</div>
+    <div class="modal-desc">GoRally sends a notification if this goal isn't done yet. The notification never shows the name of your goal.</div>
+    <div class="ab-person-row" style="margin-bottom:12px;">
+      <span>Remind me</span>
+      <label class="switch"><input type="checkbox" id="rem-on" ${goalReminders[goalId] ? (r.enabled ? 'checked' : '') : 'checked'}><span class="track"></span></label>
+    </div>
+    <label class="hint" style="display:block; margin:6px 0 4px;">When</label>
+    <select id="rem-mode" style="width:100%; margin-bottom:10px;" onchange="reminderModalChanged(${jsAttr(goalId)})">
+      <option value="percent" ${r.mode === 'percent' ? 'selected' : ''}>When part of the time is left</option>
+      <option value="time" ${r.mode === 'time' ? 'selected' : ''}>${daily ? 'At a set time each day' : 'At a set time on the last day'}</option>
+    </select>
+    <div id="rem-percent-wrap" style="margin-bottom:10px;">
+      <select id="rem-percent" style="width:100%;" onchange="reminderModalChanged(${jsAttr(goalId)})">
+        ${[5, 10, 20, 25, 33, 50].map(n => `<option value="${n}" ${n === r.percent_left ? 'selected' : ''}>${n}% of the time left</option>`).join('')}
+      </select>
+    </div>
+    <div id="rem-time-wrap" style="margin-bottom:10px;">
+      <input type="time" id="rem-time" value="${r.time_of_day || '20:00'}" style="width:100%;" onchange="reminderModalChanged(${jsAttr(goalId)})">
+    </div>
+    <div class="ab-person-row" style="margin:6px 0 8px;">
+      <span>Show goal name in the notification<br><span style="font-size:11px; color:var(--muted); font-weight:500;">Turn off for private goals. The name is sent through Apple's notification service.</span></span>
+      <label class="switch"><input type="checkbox" id="rem-showname" ${r.show_goal_name === false ? '' : 'checked'}><span class="track"></span></label>
+    </div>
+    <div class="hint" id="rem-preview" style="margin-bottom:6px;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveReminder(${jsAttr(goalId)})">Save</button>
+    </div>
+  `);
+  reminderModalChanged(goalId);
+}
+function reminderModalChanged(goalId){
+  const g = goals.find(x => x.id === goalId); if(!g) return;
+  const mode = document.getElementById('rem-mode').value;
+  document.getElementById('rem-percent-wrap').style.display = mode === 'percent' ? 'block' : 'none';
+  document.getElementById('rem-time-wrap').style.display = mode === 'time' ? 'block' : 'none';
+  document.getElementById('rem-preview').textContent = reminderPreviewText(g, mode, parseInt(document.getElementById('rem-percent').value, 10) || 10, document.getElementById('rem-time').value);
+}
+async function saveReminder(goalId){
+  const g = goals.find(x => x.id === goalId); if(!g || !currentUser) return;
+  const on = document.getElementById('rem-on').checked;
+  const mode = document.getElementById('rem-mode').value;
+  const pct = parseInt(document.getElementById('rem-percent').value, 10) || 10;
+  const hhmm = document.getElementById('rem-time').value || '20:00';
+  const showName = document.getElementById('rem-showname').checked;
+  let note = '';
+  if(on){
+    const res = await ensurePushRegistered();
+    if(res === 'error') note = ' Could not turn on notifications on this phone.';
+    if(res === 'denied') note = ' Notifications are off for GoRally: turn them on in iPhone Settings > Notifications > GoRally.';
+    else if(res === 'unavailable') note = ' The push plugin was not found in this build.';
+  }
+  const row = { user_id: currentUser.id, goal_id: goalId, enabled: on, mode, percent_left: pct, time_of_day: hhmm, show_goal_name: showName, tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Denver'), last_sent_period: null, updated_at: new Date().toISOString() };
+  const { data, error } = await sbClient.from('goal_reminders').upsert(row, { onConflict: 'goal_id' }).select().single();
+  if(error){ showToast("Couldn't save the reminder: " + error.message); return; }
+  goalReminders[goalId] = data;
+  closeModal();
+  showToast((on ? 'Reminder saved.' : 'Reminder turned off.') + note);
+  if(currentModalGoalId === goalId) openGoalStatsModal(goalId);
+}
+
 function goalHideToggleHtml(g){
   return `
     <div class="ab-person-row" style="margin-bottom:14px;">
@@ -5853,6 +6098,7 @@ function goalStatsModalHtml(g){
     ${goalStatsHeaderHtml(g)}
     <div class="stat-modal-scroll">
       ${goalHideToggleHtml(g)}
+      ${goalReminderRowHtml(g)}
       ${goalStatsLogSectionHtml(g)}
       <div class="section-divider"></div>
       ${goalStatsStreakSectionHtml(g)}
@@ -9308,9 +9554,576 @@ function challengeSummaryLabel(ch){
 }
 
 // ---- list view ----
+// =======================================================================
+// CREWS: a cooperative group. Everyone picks the same number of their own goals, the crew page shows
+// who has done what (done / not done only), and there is a chat room with automatic win posts.
+// Everyone has to finish every goal for the crew to earn its badge.
+// =======================================================================
+let myCrews = [];
+let currentCrewId = null;
+let challengesTab = 'challenges';
+let crewMsgs = [];              // messages of the crew page that is open
+let crewReacts = [];            // reactions of those messages
+let crewBlocked = new Set();
+let crewChannel = null;
+let crewDraft = { name: '', goals: 5, end: '' };
+let crewJoinPreview = null;
+let myDisplayName = '';
+const CREW_EMOJI = ['👏', '🔥', '💪', '🙌'];
+const CREW_PICKABLE = ['custom', 'steps', 'water'];
+function crewById(id){ return myCrews.find(c => c.id === id) || null; }
+function crewEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function crewPeriodWord(p){ return p === 'weekly' ? 'this week' : p === 'monthly' ? 'this month' : p === 'custom' ? 'this period' : 'today'; }
+function crewMyName(){
+  const n = (myDisplayName || currentUserName || '').trim();
+  return n ? n.split(' ')[0] : 'Someone';
+}
+async function loadMyDisplayName(){
+  try{
+    if(!currentUser) return;
+    const { data } = await sbClient.from('users').select('display_name').eq('id', currentUser.id).maybeSingle();
+    if(data && data.display_name) myDisplayName = data.display_name;
+  }catch(e){}
+}
+async function loadCrews(){
+  try{
+    if(!currentUser) return;
+    const { data: crews, error } = await sbClient.from('crews').select('*');
+    if(error || !crews) return;
+    const ids = crews.map(c => c.id);
+    if(!ids.length){ myCrews = []; return; }
+    const since = dateKey(addDays(new Date(), -40));
+    const [mem, gl, res, blk] = await Promise.all([
+      sbClient.from('crew_members').select('*').in('crew_id', ids).is('left_at', null),
+      sbClient.from('crew_goals').select('*').in('crew_id', ids),
+      sbClient.from('crew_period_results').select('crew_goal_id,crew_id,user_id,period_start,done').in('crew_id', ids).gte('period_start', since),
+      sbClient.from('crew_blocks').select('blocked_id').eq('blocker_id', currentUser.id)
+    ]);
+    crewBlocked = new Set((blk.data || []).map(b => b.blocked_id));
+    const counts = {};
+    await Promise.all(ids.map(async id => {
+      const r = await sbClient.rpc('crew_done_counts', { p_crew: id });
+      (r.data || []).forEach(x => { counts[x.crew_goal_id] = Number(x.done_count); });
+    }));
+    myCrews = crews.map(c => ({
+      id: c.id, name: c.name, organizerId: c.organizer_id, goalsPerPerson: c.goals_per_person,
+      startDate: c.start_date, endDate: c.end_date, joinCode: c.join_code,
+      members: (mem.data || []).filter(m => m.crew_id === c.id).map(m => ({ userId: m.user_id, name: m.display_name, joinedAt: m.joined_at })),
+      goals: (gl.data || []).filter(g => g.crew_id === c.id).map(g => ({ id: g.id, userId: g.user_id, goalId: g.goal_id, label: g.label, period: g.period, periodDays: g.period_days, doneCount: counts[g.id] || 0 })),
+      results: (res.data || []).filter(r => r.crew_id === c.id)
+    }));
+  }catch(e){ /* tables missing or offline: the Crews tab just stays empty */ }
+}
+
+// ---- counting ----
+function crewPeriodCount(period, periodDays, startKey, endKey){
+  const n = daysBetweenKeys(startKey, endKey) + 1;
+  if(n <= 0) return 0;
+  if(period === 'weekly'){ const dow = (parseDateKey(startKey).getDay() + 6) % 7; return Math.ceil((n + dow) / 7); }
+  if(period === 'monthly') return Math.max(1, Math.ceil(n / 30));
+  if(period === 'custom') return Math.max(1, Math.ceil(n / Math.max(1, periodDays || 7)));
+  return n;
+}
+function crewGoalStartKey(crew, cg){
+  const m = crew.members.find(x => x.userId === cg.userId);
+  const joined = m ? dateKey(new Date(m.joinedAt)) : crew.startDate;
+  return joined > crew.startDate ? joined : crew.startDate;
+}
+function crewGoalDoneNow(crew, cg){
+  const rows = crew.results.filter(r => r.crew_goal_id === cg.id).sort((a, b) => (a.period_start < b.period_start ? 1 : -1));
+  const row = rows[0];
+  if(!row || !row.done) return false;
+  const lenBack = cg.period === 'weekly' ? ((new Date().getDay() + 6) % 7) : cg.period === 'monthly' ? 30 : cg.period === 'custom' ? Math.max(0, (cg.periodDays || 7) - 1) : 0;
+  return row.period_start >= dateKey(addDays(new Date(), -lenBack));
+}
+function crewMemberToday(crew, userId){
+  const gs = crew.goals.filter(g => g.userId === userId);
+  return { done: gs.filter(g => crewGoalDoneNow(crew, g)).length, total: crew.goalsPerPerson, picked: gs.length };
+}
+function crewStats(crew){
+  const today = todayKey();
+  const lastKey = today < crew.endDate ? today : crew.endDate;
+  let total = 0, done = 0, missed = 0;
+  crew.goals.forEach(cg => {
+    const start = crewGoalStartKey(crew, cg);
+    if(start > crew.endDate) return;
+    const t = crewPeriodCount(cg.period, cg.periodDays, start, crew.endDate);
+    total += t;
+    const doneNow = crewGoalDoneNow(crew, cg) && today <= crew.endDate;
+    done += cg.doneCount;
+    let closed;
+    if(today > crew.endDate) closed = t;
+    else if(cg.period === 'daily') closed = Math.max(0, daysBetweenKeys(start, today));
+    else closed = Math.max(0, crewPeriodCount(cg.period, cg.periodDays, start, lastKey) - 1);
+    const doneBefore = cg.doneCount - (doneNow ? 1 : 0);
+    missed += Math.max(0, closed - doneBefore);
+  });
+  const everyonePicked = crew.members.length > 0 && crew.members.every(m => crew.goals.filter(g => g.userId === m.userId).length >= crew.goalsPerPerson);
+  return { total, done, missed, frac: total ? Math.min(1, done / total) : 0, everyonePicked, ended: today > crew.endDate, perfect: total > 0 && done >= total };
+}
+function crewDaysLeft(crew){ return Math.max(0, daysBetweenKeys(todayKey(), crew.endDate)); }
+function crewLockInfo(crew){
+  const me = crew.members.find(m => m.userId === currentUser.id);
+  if(!me) return { locked: true, hoursLeft: 0 };
+  const left = new Date(me.joinedAt).getTime() + 24 * 3600 * 1000 - Date.now();
+  return { locked: left <= 0, hoursLeft: Math.max(0, Math.ceil(left / 3600000)) };
+}
+
+// ---- syncing my progress to the crew ----
+function crewPeriodStartFor(g){ return g.category === 'nutrition' ? todayKey() : getPeriodWindow(g, g.metrics[0]).start; }
+let crewSyncTimer = null, crewSyncing = false;
+function scheduleCrewSync(){ if(!myCrews.length) return; clearTimeout(crewSyncTimer); crewSyncTimer = setTimeout(syncCrewResults, 1500); }
+async function syncCrewResults(){
+  if(crewSyncing || !currentUser || !myCrews.length) return;
+  crewSyncing = true;
+  try{
+    for(const crew of myCrews){
+      const today = todayKey();
+      if(today < crew.startDate || today > crew.endDate) continue;
+      for(const cg of crew.goals.filter(x => x.userId === currentUser.id && x.goalId)){
+        const g = goals.find(x => x.id === cg.goalId);
+        if(!g) continue;
+        let pct = 0; try{ pct = goalProgressPct(g); }catch(e){}
+        const done = pct >= 100;
+        const ps = crewPeriodStartFor(g);
+        const row = crew.results.find(r => r.crew_goal_id === cg.id && r.period_start === ps);
+        if(row && row.done === done) continue;
+        if(!row && !done) continue;
+        const { error } = await sbClient.from('crew_period_results').upsert({ crew_goal_id: cg.id, crew_id: crew.id, user_id: currentUser.id, period_start: ps, done, updated_at: new Date().toISOString() }, { onConflict: 'crew_goal_id,period_start' });
+        if(error) continue;
+        if(row) row.done = done; else crew.results.push({ crew_goal_id: cg.id, crew_id: crew.id, user_id: currentUser.id, period_start: ps, done });
+        cg.doneCount = Math.max(0, cg.doneCount + (done ? 1 : -1));
+        if(done && !row) await crewPostMessage(crew.id, 'win', `${crewMyName()} finished ${cg.label} ${crewPeriodWord(cg.period)}`, cg.id);
+      }
+      await crewMaybeCelebrate(crew);
+    }
+  }catch(e){}
+  crewSyncing = false;
+  if(currentView === 'crew-detail') crewRefreshTop();
+}
+async function crewPostMessage(crewId, kind, body, crewGoalId){
+  try{
+    const { data, error } = await sbClient.from('crew_messages').insert({ crew_id: crewId, user_id: currentUser.id, kind, body, crew_goal_id: crewGoalId || null }).select().single();
+    if(!error && data && currentCrewId === crewId && !crewMsgs.some(m => m.id === data.id)){ crewMsgs.push(data); crewRenderChat(true); }
+    return !error;
+  }catch(e){ return false; }
+}
+async function crewMaybeCelebrate(crew){
+  const st = crewStats(crew);
+  if(!st.everyonePicked || st.ended) return;
+  const daily = crew.goals.filter(g => g.period === 'daily');
+  if(daily.length && daily.every(g => crewGoalDoneNow(crew, g))){
+    const ok = await crewPostMessage(crew.id, 'system', `Perfect day ${todayKey()}: everyone finished everything`);
+    if(ok) crewConfetti();
+  }
+  for(const m of [25, 50, 75]){
+    if(st.frac * 100 >= m) await crewPostMessage(crew.id, 'system', `Crew goal ${m}% complete`);
+  }
+}
+
+// ---- confetti and finale ----
+function crewConfetti(){
+  try{
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden;';
+    const colors = ['#6FBF3E', '#A9E06B', '#E3B23C', '#E8823C', '#3E8FD6', '#D4537E'];
+    for(let i = 0; i < 70; i++){
+      const p = document.createElement('div');
+      const left = Math.random() * 100, delay = Math.random() * 0.6, dur = 1.8 + Math.random() * 1.4;
+      p.style.cssText = `position:absolute;top:-14px;left:${left}%;width:8px;height:13px;border-radius:2px;background:${colors[i % colors.length]};animation:crew-fall ${dur}s ${delay}s ease-in forwards;`;
+      wrap.appendChild(p);
+    }
+    document.body.appendChild(wrap);
+    setTimeout(() => wrap.remove(), 4200);
+  }catch(e){}
+}
+function crewFinaleCheck(crew){
+  const st = crewStats(crew);
+  if(!st.ended) return;
+  const key = 'gorally_crew_finale_' + crew.id;
+  try{ if(localStorage.getItem(key)) return; localStorage.setItem(key, '1'); }catch(e){}
+  if(st.perfect){
+    crewConfetti();
+    openModal(`<div style="text-align:center;">
+      <div class="crew-badge">🏅</div>
+      <div class="modal-title">Perfect crew!</div>
+      <div class="modal-desc">Everyone in <b>${crewEsc(crew.name)}</b> finished every single goal. You earned the Perfect Crew badge.</div>
+      <div class="modal-actions"><button class="btn btn-primary" onclick="closeModal()">Nice</button></div></div>`);
+  } else {
+    openModal(`<div style="text-align:center;">
+      <div class="crew-badge">🎉</div>
+      <div class="modal-title">${crewEsc(crew.name)} is finished</div>
+      <div class="modal-desc">The crew completed ${Math.round(st.frac * 100)}% of all check-ins. The Perfect Crew badge needs every one, so go for it next time.</div>
+      <div class="modal-actions"><button class="btn btn-primary" onclick="closeModal()">Close</button></div></div>`);
+  }
+}
+
+// ---- realtime ----
+function stopCrewRealtime(){
+  try{ if(crewChannel){ sbClient.removeChannel(crewChannel); } }catch(e){}
+  crewChannel = null;
+}
+let crewCountTimer = null;
+function startCrewRealtime(id){
+  stopCrewRealtime();
+  try{
+    crewChannel = sbClient.channel('crew-' + id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'crew_messages', filter: 'crew_id=eq.' + id }, payload => {
+        const row = payload.new;
+        if(!row || !row.id) return;
+        const i = crewMsgs.findIndex(m => m.id === row.id);
+        if(i >= 0) crewMsgs[i] = row; else crewMsgs.push(row);
+        crewRenderChat(payload.eventType === 'INSERT');
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'crew_reactions', filter: 'crew_id=eq.' + id }, async () => {
+        await crewLoadReactions(id); crewRenderChat(false);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'crew_period_results', filter: 'crew_id=eq.' + id }, () => {
+        clearTimeout(crewCountTimer);
+        crewCountTimer = setTimeout(async () => { await loadCrews(); if(currentView === 'crew-detail') crewRefreshTop(); }, 800);
+      })
+      .subscribe();
+  }catch(e){}
+}
+async function crewLoadMessages(id){
+  const { data } = await sbClient.from('crew_messages').select('*').eq('crew_id', id).order('created_at', { ascending: false }).limit(120);
+  crewMsgs = (data || []).reverse();
+  await crewLoadReactions(id);
+}
+async function crewLoadReactions(id){
+  const ids = crewMsgs.map(m => m.id);
+  if(!ids.length){ crewReacts = []; return; }
+  const { data } = await sbClient.from('crew_reactions').select('*').eq('crew_id', id).in('message_id', ids);
+  crewReacts = data || [];
+}
+
+// ---- Challenges tab: segmented control + crew list ----
+function crewSegHtml(){
+  return `<div class="crew-seg"><button class="${challengesTab === 'challenges' ? 'on' : ''}" onclick="setChallengesTab('challenges')">Challenges</button><button class="${challengesTab === 'crews' ? 'on' : ''}" onclick="setChallengesTab('crews')">Crews</button></div>`;
+}
+function setChallengesTab(t){ challengesTab = t; render('challenges'); }
+function viewCrewList(){
+  const top = `<div class="ch-top" style="gap:8px;"><button class="ch-newpill" onclick="openCrewJoin()">Join with code</button><button class="ch-newpill" onclick="openCrewNew()">+ Start a crew</button></div>`;
+  if(!myCrews.length){
+    return `${crewSegHtml()}
+      <div class="empty-state" style="text-align:center;">
+        <div style="margin-bottom:14px; font-size:48px;">🤝</div>
+        <h2>Work on your goals together</h2>
+        <p style="margin-left:auto; margin-right:auto;">A crew is a group where everyone picks their own goals and cheers each other on. No points, no ranking. Everyone finishing everything earns the Perfect Crew badge.</p>
+        <button class="btn btn-primary" onclick="openCrewNew()">Start a crew</button>
+        <button class="btn btn-ghost" style="margin-top:10px;" onclick="openCrewJoin()">I have a code</button>
+      </div>`;
+  }
+  return `${crewSegHtml()}${top}${myCrews.map(crewCardHtml).join('')}`;
+}
+function crewCardHtml(c){
+  const st = crewStats(c), me = crewMemberToday(c, currentUser.id);
+  const left = st.ended ? 'finished' : crewDaysLeft(c) + 'd left';
+  const need = me.picked < c.goalsPerPerson;
+  const badge = st.ended && st.perfect ? ' 🏅' : '';
+  return `<div class="chc" onclick="openCrewDetail(${jsAttr(c.id)})">
+    <div class="chc-row"><div class="chc-badge">🤝</div>
+      <div class="chc-main"><div class="chc-title">${crewEsc(c.name)}${badge}</div><div class="chc-sub">${c.members.length} ${c.members.length === 1 ? 'person' : 'people'} · ${left}</div></div>
+      ${need ? `<div class="chc-pill lead">Pick goals</div>` : `<div class="chc-pill">${me.done} of ${me.total} today</div>`}
+    </div>
+    <div class="chc-bar"><div style="width:${Math.round(st.frac * 100)}%;"></div></div>
+    <div class="chc-day">${need ? `You picked ${me.picked} of ${c.goalsPerPerson} goals` : `Crew goal: ${Math.round(st.frac * 100)}%`}</div>
+  </div>`;
+}
+
+// ---- start a crew ----
+function openCrewNew(){
+  crewDraft = { name: '', goals: 5, end: dateKey(addDays(new Date(), 30)) };
+  render('crew-new');
+}
+function viewCrewNew(){
+  const d = crewDraft;
+  return `
+    <div class="wizard-head"><div class="back-btn" onclick="setChallengesTab('crews')">${chevron()}</div>
+      <div><div class="step-title">Start a crew</div><div class="step-sub">Everyone picks their own goals and the crew cheers each other on.</div></div></div>
+    <div class="field"><label>Crew name</label><input type="text" id="crew-name" maxlength="60" placeholder="Spring Reset Crew" value="${crewEsc(d.name)}"></div>
+    <div class="field"><label>How many goals will each person pick?</label>
+      <div class="crew-step"><button onclick="crewBumpGoals(-1)" aria-label="Fewer">−</button><span id="crew-goals-n">${d.goals}</span><button onclick="crewBumpGoals(1)" aria-label="More">+</button></div>
+      <div class="hint">Everyone in the crew picks the same number.</div></div>
+    <div class="field"><label>Crew ends on</label><input type="date" id="crew-end" style="width:100%;" value="${d.end}" min="${dateKey(addDays(new Date(), 2))}">
+      <div class="hint">Everyone has 24 hours after joining to change their picks. Then goals are locked until this date.</div></div>
+    <button class="btn btn-primary btn-block" onclick="createCrewNow()">Create crew</button>`;
+}
+function crewBumpGoals(n){
+  crewDraft.name = (document.getElementById('crew-name') || {}).value || crewDraft.name;
+  crewDraft.goals = Math.max(1, Math.min(10, crewDraft.goals + n));
+  document.getElementById('crew-goals-n').textContent = crewDraft.goals;
+}
+async function createCrewNow(){
+  const name = (document.getElementById('crew-name').value || '').trim();
+  const end = document.getElementById('crew-end').value;
+  if(!name){ showToast('Give your crew a name first.'); return; }
+  if(!end || end <= todayKey()){ showToast('Pick an end date in the future.'); return; }
+  const { data, error } = await sbClient.rpc('create_crew', { p_name: name, p_goals: crewDraft.goals, p_end: end, p_display: myDisplayName || currentUserName || 'Member' });
+  if(error){ showToast("Couldn't create the crew: " + error.message); return; }
+  await loadCrews();
+  openCrewPick(data.id, true);
+}
+
+// ---- join with a code ----
+function openCrewJoin(prefill){
+  crewJoinPreview = null;
+  window._crewJoinCode = prefill || '';
+  render('crew-join');
+  if(prefill) crewLookupCode();
+}
+function viewCrewJoin(){
+  return `
+    <div class="wizard-head"><div class="back-btn" onclick="setChallengesTab('crews')">${chevron()}</div>
+      <div><div class="step-title">Join a crew</div><div class="step-sub">Enter the 6 character code from your invite.</div></div></div>
+    <div class="field"><label>Crew code</label><input type="text" id="crew-code" maxlength="6" autocapitalize="characters" autocomplete="off" style="letter-spacing:4px; text-transform:uppercase; font-weight:700;" value="${crewEsc(window._crewJoinCode || '')}" oninput="window._crewJoinCode=this.value"></div>
+    <button class="btn btn-primary btn-block" onclick="crewLookupCode()">Find crew</button>
+    <div id="crew-join-result" style="margin-top:16px;"></div>`;
+}
+async function crewLookupCode(){
+  const el = document.getElementById('crew-code');
+  const code = ((el && el.value) || window._crewJoinCode || '').trim().toUpperCase();
+  const out = document.getElementById('crew-join-result');
+  if(!out) return;
+  if(code.length < 6){ out.innerHTML = `<div class="hint">Codes have 6 characters.</div>`; return; }
+  out.innerHTML = `<div class="hint">Looking…</div>`;
+  const { data, error } = await sbClient.rpc('crew_preview', { p_code: code });
+  const row = data && data[0];
+  if(error || !row){ out.innerHTML = `<div class="hint" style="color:var(--danger,#c0392b);">No active crew matches that code.</div>`; return; }
+  crewJoinPreview = Object.assign({ code }, row);
+  if(row.already_member){ await loadCrews(); out.innerHTML = `<div class="card"><b>You're already in ${crewEsc(row.name)}.</b><button class="btn btn-primary btn-block" style="margin-top:10px;" onclick="openCrewDetail(${jsAttr(row.id)})">Open it</button></div>`; return; }
+  out.innerHTML = `<div class="card">
+    <div style="font-weight:800; font-size:18px; color:var(--navy);">${crewEsc(row.name)}</div>
+    <div class="hint" style="margin:4px 0 10px;">Started by ${crewEsc(row.organizer_name || 'someone')} · ${row.member_count} ${Number(row.member_count) === 1 ? 'person' : 'people'} · ends ${row.end_date}</div>
+    <div style="margin-bottom:12px;">You'll pick <b>${row.goals_per_person} goals</b>. You can change them for 24 hours after you join. After that they're locked until the crew ends.</div>
+    <button class="btn btn-primary btn-block" onclick="crewJoinNow()">Join this crew</button></div>`;
+}
+async function crewJoinNow(){
+  if(!crewJoinPreview) return;
+  const { data, error } = await sbClient.rpc('join_crew', { p_code: crewJoinPreview.code, p_display: myDisplayName || currentUserName || 'Member' });
+  if(error){ showToast(error.message); return; }
+  await loadCrews();
+  openCrewPick(data.id, true);
+}
+
+// ---- pick goals ----
+function openCrewPick(id, fresh){ currentCrewId = id; window._crewPickFresh = !!fresh; render('crew-pick'); }
+function viewCrewPick(){
+  const c = crewById(currentCrewId);
+  if(!c) return `<div class="empty-state"><h2>Crew not found</h2><button class="btn btn-primary" onclick="setChallengesTab('crews')">Back</button></div>`;
+  const mine = c.goals.filter(g => g.userId === currentUser.id);
+  const lock = crewLockInfo(c);
+  const eligible = goals.filter(g => !g.hidden && CREW_PICKABLE.includes(g.category) && g.metrics && g.metrics[0]);
+  const lockNote = lock.locked
+    ? `Your goals are locked until ${c.endDate}.`
+    : `Heads up: you have <b>${lock.hoursLeft} hours</b> to change your picks. After that they're locked until ${c.endDate}.`;
+  const slots = [];
+  for(let i = 0; i < c.goalsPerPerson; i++){
+    const g = mine[i];
+    slots.push(g ? `<div class="crew-slot f"><span>${crewEsc(g.label)}</span>${lock.locked ? '<span class="crew-lock">locked</span>' : `<button class="crew-x" onclick="crewRemovePick(${jsAttr(g.id)})" aria-label="Remove">✕</button>`}</div>` : `<div class="crew-slot">Goal ${i + 1}: choose below</div>`);
+  }
+  const taken = new Set(mine.map(g => g.goalId));
+  const list = eligible.filter(g => !taken.has(g.id)).map(g => {
+    const m = g.metrics[0];
+    return `<div class="crew-pick-row" onclick="crewAddPick(${jsAttr(g.id)})"><div><div style="font-weight:700; color:var(--navy);">${crewEsc(g.title)}</div><div class="hint" style="margin:0;">${m.periodLabel === 'day' ? 'Daily' : m.periodLabel === 'week' ? 'Weekly' : m.periodLabel === 'month' ? 'Monthly' : 'Custom'}</div></div><span class="crew-plus">+</span></div>`;
+  }).join('');
+  const done = mine.length >= c.goalsPerPerson;
+  return `
+    <div class="wizard-head"><div class="back-btn" onclick="openCrewDetail(${jsAttr(c.id)})">${chevron()}</div>
+      <div><div class="step-title">Pick ${c.goalsPerPerson} goals</div><div class="step-sub">${crewEsc(c.name)} · ${mine.length} of ${c.goalsPerPerson} chosen</div></div></div>
+    <div class="crew-note">${lockNote}<br>Everyone in the crew can see these goal names and whether you did them (done or not done, never numbers).</div>
+    ${slots.join('')}
+    ${done ? `<button class="btn btn-primary btn-block" style="margin-top:12px;" onclick="openCrewDetail(${jsAttr(c.id)})">Go to the crew</button>` : ''}
+    ${mine.length < c.goalsPerPerson ? `
+      <div class="step-title" style="margin:22px 0 8px; font-size:15px;">Your goals</div>
+      ${list || `<div class="hint">You don't have any goals that can be used yet. Make one below.</div>`}
+      <div class="crew-note" style="margin-top:14px;">Water, steps, and "do this" goals can join a crew. Nutrition, body and abstain goals can't yet.</div>
+      <button class="btn btn-ghost btn-block" onclick="crewNewGoalFlow()">✨ Create a new goal (the coach can help)</button>` : ''}`;
+}
+async function crewAddPick(goalId){
+  const c = crewById(currentCrewId); const g = goals.find(x => x.id === goalId);
+  if(!c || !g) return;
+  const m = g.metrics[0];
+  const period = m.periodLabel === 'day' ? 'daily' : m.periodLabel === 'week' ? 'weekly' : m.periodLabel === 'month' ? 'monthly' : 'custom';
+  const { data, error } = await sbClient.from('crew_goals').insert({ crew_id: c.id, user_id: currentUser.id, goal_id: g.id, label: g.title, period, period_days: period === 'custom' ? (m.customDays || null) : null }).select().single();
+  if(error){ showToast(error.message); return; }
+  c.goals.push({ id: data.id, userId: currentUser.id, goalId: g.id, label: g.title, period, periodDays: data.period_days, doneCount: 0 });
+  render('crew-pick');
+  scheduleCrewSync();
+}
+async function crewRemovePick(crewGoalId){
+  const c = crewById(currentCrewId);
+  const { error } = await sbClient.from('crew_goals').delete().eq('id', crewGoalId);
+  if(error){ showToast(error.message); return; }
+  c.goals = c.goals.filter(g => g.id !== crewGoalId);
+  render('crew-pick');
+}
+function crewNewGoalFlow(){ window._returnToCrewPick = currentCrewId; startNewGoal(); }
+function crewPickBanner(){
+  const c = myCrews.find(x => x.goals.filter(g => g.userId === currentUser.id).length < x.goalsPerPerson && todayKey() <= x.endDate);
+  if(!c) return '';
+  const n = c.goals.filter(g => g.userId === currentUser.id).length;
+  return `<div class="crew-banner" onclick="openCrewPick(${jsAttr(c.id)})"><b>${crewEsc(c.name)}:</b> pick your goals (${n} of ${c.goalsPerPerson}) <span>›</span></div>`;
+}
+
+// ---- crew page ----
+async function openCrewDetail(id){
+  currentCrewId = id; crewMsgs = []; crewReacts = [];
+  render('crew-detail');
+  const c = crewById(id);
+  if(c && c.goals.filter(g => g.userId === currentUser.id).length < c.goalsPerPerson && todayKey() <= c.endDate && window._crewPickFresh){ window._crewPickFresh = false; }
+  await crewLoadMessages(id);
+  crewRenderChat(true);
+  startCrewRealtime(id);
+  scheduleCrewSync();
+  if(c) crewFinaleCheck(c);
+}
+function viewCrewDetail(){
+  const c = crewById(currentCrewId);
+  if(!c) return `<div class="empty-state"><h2>Crew not found</h2><button class="btn btn-primary" onclick="setChallengesTab('crews')">Back</button></div>`;
+  return `
+    <div class="wizard-head"><div class="back-btn" onclick="setChallengesTab('crews')">${chevron()}</div>
+      <div style="flex:1;"><div class="step-title">${crewEsc(c.name)}</div><div class="step-sub" id="crew-sub"></div></div>
+      <button class="ch-newpill" onclick="shareCrewInvite(${jsAttr(c.id)})">Invite</button></div>
+    <div id="crew-top"></div>
+    <div class="crew-chat-title">Crew chat</div>
+    <div id="crew-chat-list" class="crew-chat-list"></div>
+    <div class="crew-input"><input type="text" id="crew-msg" maxlength="500" placeholder="Say something nice" onkeydown="if(event.key==='Enter') crewSend()"><button onclick="crewSend()" aria-label="Send">➤</button></div>
+    <div class="hint" style="text-align:center; margin-top:8px;">Be kind. Tap ⋯ on a message to report it or block someone.</div>`;
+}
+function crewRefreshTop(){
+  const c = crewById(currentCrewId); const el = document.getElementById('crew-top');
+  if(!c || !el) return;
+  const st = crewStats(c);
+  const sub = document.getElementById('crew-sub');
+  if(sub) sub.textContent = `${c.members.length} ${c.members.length === 1 ? 'person' : 'people'} · ${st.ended ? 'finished' : crewDaysLeft(c) + ' days left'}`;
+  const mine = c.goals.filter(g => g.userId === currentUser.id).length;
+  const lock = crewLockInfo(c);
+  const pickNote = mine < c.goalsPerPerson ? `<div class="crew-banner" onclick="openCrewPick(${jsAttr(c.id)})">Pick your goals (${mine} of ${c.goalsPerPerson}) <span>›</span></div>`
+    : (!lock.locked && !st.ended ? `<div class="crew-note" style="margin-bottom:10px;">You can still change your goals for ${lock.hoursLeft} hours. <a href="#" onclick="openCrewPick(${jsAttr(c.id)}); return false;">Change</a></div>` : '');
+  const members = c.members.map(m => {
+    const t = crewMemberToday(c, m.userId);
+    const full = t.picked >= c.goalsPerPerson && t.done >= c.goalsPerPerson;
+    return `<button class="crew-mem ${full ? 'full' : ''}" onclick="openCrewMember(${jsAttr(c.id)}, ${jsAttr(m.userId)})"><span class="crew-av">${crewEsc((m.name || '?').trim().charAt(0).toUpperCase())}</span><span class="crew-mem-name">${crewEsc((m.name || 'Member').split(' ')[0])}${m.userId === currentUser.id ? ' (you)' : ''}</span><span class="crew-chip ${full ? 'on' : ''}">${t.picked < c.goalsPerPerson ? 'picking' : t.done + ' of ' + t.total}</span></button>`;
+  }).join('');
+  const pct = Math.round(st.frac * 100);
+  const status = !st.everyonePicked ? 'Waiting for everyone to pick their goals.'
+    : st.ended ? (st.perfect ? '🏅 Perfect crew!' : 'Finished at ' + pct + '%')
+    : st.missed === 0 ? '🔥 Perfect so far. Keep it going!'
+    : `${st.missed} missed so far. A perfect finish needs every check-in, so the badge is out of reach this time. Keep supporting each other.`;
+  el.innerHTML = `
+    ${pickNote}
+    <div class="crew-meter"><div class="crew-meter-top"><b>Crew goal: everyone finishes everything</b><span>${pct}%</span></div>
+      <div class="chc-bar"><div style="width:${pct}%;"></div></div><div class="hint" style="margin:6px 0 0;">${status}</div></div>
+    <div class="crew-mems">${members}</div>`;
+}
+function openCrewMember(crewId, userId){
+  const c = crewById(crewId); const m = c.members.find(x => x.userId === userId);
+  if(!c || !m) return;
+  const gs = c.goals.filter(g => g.userId === userId);
+  const rows = gs.map(g => { const d = crewGoalDoneNow(c, g); return `<div class="crew-goal-row"><span class="cb ${d ? 'on' : ''}">${d ? '✓' : ''}</span><span>${crewEsc(g.label)}<br><span class="hint" style="margin:0;">${g.period === 'daily' ? 'daily' : g.period === 'weekly' ? 'weekly' : g.period === 'monthly' ? 'monthly' : 'custom'}</span></span></div>`; }).join('');
+  const t = crewMemberToday(c, userId);
+  openModal(`<div class="modal-title">${crewEsc(m.name)}</div>
+    <div class="modal-desc">${t.picked < c.goalsPerPerson ? 'Still picking goals.' : `${t.done} of ${t.total} done`}</div>
+    <div class="stat-modal-scroll" style="max-height:50vh;">${rows || '<div class="hint">No goals yet.</div>'}</div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Close</button>
+    ${userId !== currentUser.id ? `<button class="btn btn-primary" onclick="crewCheer(${jsAttr(crewId)}, ${jsAttr(m.name)})">👏 Cheer</button>` : ''}</div>`);
+}
+async function crewCheer(crewId, name){
+  closeModal();
+  await crewPostMessage(crewId, 'text', `👏 Cheering you on, ${String(name || '').split(' ')[0]}!`);
+  showToast('Cheer sent');
+}
+
+// ---- chat ----
+function crewRenderChat(scroll){
+  const el = document.getElementById('crew-chat-list');
+  if(!el) return;
+  const c = crewById(currentCrewId);
+  const reactBy = {};
+  crewReacts.forEach(r => { (reactBy[r.message_id] = reactBy[r.message_id] || []).push(r); });
+  const nameOf = id => { const m = c && c.members.find(x => x.userId === id); return m ? m.name : 'Member'; };
+  const visible = crewMsgs.filter(m => !m.deleted_at && !crewBlocked.has(m.user_id));
+  if(!visible.length){ el.innerHTML = `<div class="hint" style="text-align:center; padding:18px 0;">No messages yet. Say hi!</div>`; return; }
+  el.innerHTML = visible.map(m => {
+    if(m.kind === 'system') return `<div class="crew-sys">${crewEsc(m.body)}</div>`;
+    const rs = reactBy[m.id] || [];
+    const chips = CREW_EMOJI.map(e => { const n = rs.filter(r => r.emoji === e).length; const mine = rs.some(r => r.emoji === e && r.user_id === currentUser.id); return `<button class="crew-react ${mine ? 'on' : ''}" onclick="crewToggleReact(${jsAttr(m.id)}, ${jsAttr(e)})">${e}${n ? ' ' + n : ''}</button>`; }).join('');
+    const mineMsg = m.user_id === currentUser.id;
+    if(m.kind === 'win') return `<div class="crew-win"><div>🎉 ${crewEsc(m.body)}</div><div class="crew-react-row">${chips}</div></div>`;
+    return `<div class="crew-msg ${mineMsg ? 'mine' : ''}"><div class="crew-msg-top"><b>${crewEsc(String(nameOf(m.user_id)).split(' ')[0])}</b><button class="crew-more" onclick="crewMessageMenu(${jsAttr(m.id)})" aria-label="More">⋯</button></div><div>${crewEsc(m.body)}</div><div class="crew-react-row">${chips}</div></div>`;
+  }).join('');
+  if(scroll) el.scrollTop = el.scrollHeight;
+}
+async function crewSend(){
+  const inp = document.getElementById('crew-msg');
+  const text = (inp.value || '').trim();
+  if(!text) return;
+  inp.value = '';
+  const ok = await crewPostMessage(currentCrewId, 'text', text);
+  if(!ok){ showToast("Couldn't send that."); inp.value = text; }
+}
+async function crewToggleReact(messageId, emoji){
+  const mine = crewReacts.find(r => r.message_id === messageId && r.emoji === emoji && r.user_id === currentUser.id);
+  if(mine){
+    crewReacts = crewReacts.filter(r => r !== mine); crewRenderChat(false);
+    await sbClient.from('crew_reactions').delete().eq('id', mine.id);
+  } else {
+    const { data } = await sbClient.from('crew_reactions').insert({ message_id: messageId, crew_id: currentCrewId, user_id: currentUser.id, emoji }).select().single();
+    if(data){ crewReacts.push(data); crewRenderChat(false); }
+  }
+}
+function crewMessageMenu(messageId){
+  const c = crewById(currentCrewId); const m = crewMsgs.find(x => x.id === messageId);
+  if(!m) return;
+  const mineMsg = m.user_id === currentUser.id;
+  const canRemove = mineMsg || (c && c.organizerId === currentUser.id);
+  openModal(`<div class="modal-title">Message options</div>
+    <div class="modal-actions" style="flex-direction:column; gap:8px;">
+      ${mineMsg ? '' : `<button class="btn btn-ghost" onclick="crewReport(${jsAttr(messageId)})">Report this message</button><button class="btn btn-ghost" onclick="crewBlock(${jsAttr(m.user_id)})">Block this person</button>`}
+      ${canRemove ? `<button class="btn btn-ghost" onclick="crewDeleteMsg(${jsAttr(messageId)})">${mineMsg ? 'Delete my message' : 'Remove message (organizer)'}</button>` : ''}
+      <button class="btn btn-primary" onclick="closeModal()">Close</button></div>`);
+}
+async function crewReport(messageId){
+  await sbClient.from('crew_reports').insert({ message_id: messageId, reporter_id: currentUser.id, reason: 'reported in app' });
+  closeModal(); showToast('Thanks, we got your report.');
+}
+async function crewBlock(userId){
+  await sbClient.from('crew_blocks').upsert({ blocker_id: currentUser.id, blocked_id: userId });
+  crewBlocked.add(userId); closeModal(); crewRenderChat(false); showToast("Blocked. You won't see their messages.");
+}
+async function crewDeleteMsg(messageId){
+  await sbClient.from('crew_messages').update({ deleted_at: new Date().toISOString() }).eq('id', messageId);
+  const m = crewMsgs.find(x => x.id === messageId); if(m) m.deleted_at = new Date().toISOString();
+  closeModal(); crewRenderChat(false);
+}
+
+// ---- invite by text ----
+async function shareCrewInvite(id){
+  const c = crewById(id); if(!c) return;
+  const link = 'https://tripleagle18.github.io/amigoal/?crew=' + c.joinCode;
+  const text = `Join my GoRally crew "${c.name}"! Open the GoRally app, go to Challenges > Crews > Join with code, and enter ${c.joinCode}. Or tap: ${link}`;
+  try{
+    if(navigator.share){ await navigator.share({ text }); return; }
+  }catch(e){ if(e && e.name === 'AbortError') return; }
+  try{ await navigator.clipboard.writeText(text); showToast('Invite copied. Paste it into a text message.'); }
+  catch(e){ openModal(`<div class="modal-title">Invite text</div><div class="modal-desc" style="user-select:all;">${crewEsc(text)}</div><div class="modal-actions"><button class="btn btn-primary" onclick="closeModal()">Close</button></div>`); }
+}
+let pendingCrewCode = new URLSearchParams(window.location.search).get('crew');
+function processPendingCrewCode(){
+  if(!pendingCrewCode) return false;
+  const code = pendingCrewCode; pendingCrewCode = null;
+  try{ window.history.replaceState({}, '', window.location.pathname); }catch(e){}
+  challengesTab = 'crews';
+  openCrewJoin(code.toUpperCase());
+  return true;
+}
+
 function viewChallenges(){
+  if(challengesTab === 'crews') return viewCrewList();
+  const _seg = crewSegHtml();
   if(myChallenges.length === 0){
-    return `
+    return _seg + `
       <div class="empty-state" style="text-align:center;">
         <div style="margin-bottom:18px; font-size:48px;">🏆</div>
         <h2>Start your first challenge</h2>
@@ -9320,7 +10133,7 @@ function viewChallenges(){
     `;
   }
   const cards = myChallenges.map(challengeCardHtml).join('');
-  return `<div class="ch-top"><button class="ch-newpill" onclick="startNewChallenge()">+ Create or Join</button></div>${cards}`;
+  return `${_seg}<div class="ch-top"><button class="ch-newpill" onclick="startNewChallenge()">+ Create or Join</button></div>${cards}`;
 }
 function challengeCardHtml(ch){
   const status = challengeStatus(ch);
