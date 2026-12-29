@@ -1586,6 +1586,68 @@ try{ var _C = window.Capacitor; if(_C && typeof _C.isNativePlatform === 'functio
   .cb{ width:24px; height:24px; border-radius:7px; border:2px solid var(--line); display:flex; align-items:center; justify-content:center; font-weight:800; color:#fff; flex:none; }
   .cb.on{ background:var(--green); border-color:var(--green); }
   .crew-badge{ font-size:64px; margin-bottom:6px; }
+
+  /* ---- Crews: navy hero style ---- */
+  body.crew-mode .topbar{ display:none; }
+  body.crew-mode .shell{ padding-top:0; }
+  body.crew-mode{ background:#F4F6FA; }
+  .crew-hero{ background:#12234F; color:#fff; margin:0 -16px 14px; padding:max(18px, env(safe-area-inset-top)) 18px 18px; border-radius:0 0 26px 26px; }
+  .crew-hero-row{ display:flex; align-items:center; gap:12px; }
+  .crew-hero-back{ width:38px; height:38px; flex:none; border-radius:50%; border:1px solid #4A5A8C; background:#27386A; color:#fff; display:flex; align-items:center; justify-content:center; padding:0; }
+  .crew-hero-back svg, .crew-hero-back svg *{ stroke:#fff !important; color:#fff; }
+  .crew-hero-title{ font-family:'Poppins','Inter',sans-serif; font-size:22px; font-weight:600; line-height:1.2; }
+  .crew-hero-sub{ font-size:13px; color:#AEB8D6; margin-top:2px; }
+  .crew-invite{ border:1px solid #4A5A8C; background:#27386A; color:#fff; border-radius:999px; padding:8px 14px; font-weight:700; font-size:13px; flex:none; min-height:0; }
+  .crew-meter{ display:flex; align-items:center; gap:14px; background:#1D3166; border:1px solid #2F437F; border-radius:16px; padding:12px 14px; margin:14px 0 0; }
+  .crew-ring{ position:relative; width:62px; height:62px; flex:none; }
+  .crew-ring span{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#8DC63F; font-weight:800; font-size:14px; }
+  .crew-meter-h{ font-weight:800; font-size:15px; color:#fff; }
+  .crew-meter-s{ font-size:12.5px; color:#C9D2EC; }
+  .crew-meter-st{ font-size:12.5px; color:#8DC63F; margin-top:3px; line-height:1.35; }
+  .crew-note{ background:#FFF4D6; border:1px solid #F1DFA6; color:#7A5F10; border-radius:14px; }
+  .crew-note a{ color:#12234F; font-weight:800; }
+  .crew-banner{ background:#FFF4D6; color:#7A5F10; border:1px solid #F1DFA6; border-radius:14px; font-weight:600; }
+  .crew-prog-head{ display:flex; justify-content:space-between; margin:16px 0 8px; font-size:11.5px; letter-spacing:.08em; font-weight:800; color:#8A94AE; }
+  .crew-prog-head b{ color:#6FA81F; letter-spacing:0; font-size:12.5px; }
+  .crew-mems{ gap:16px; }
+  .crew-mem{ border:0; background:transparent; padding:0; min-width:64px; gap:3px; }
+  .crew-mem.full{ background:transparent; }
+  .crew-av{ width:48px; height:48px; font-size:18px; background:#3B4A63; border:2px solid #fff; }
+  .crew-av.me{ background:#12234F; }
+  .crew-av.full{ border-color:#8DC63F; }
+  .crew-mem-name{ font-size:12.5px; max-width:80px; }
+  .crew-chip{ background:transparent; color:#8A94AE; padding:0; font-size:11.5px; font-weight:500; }
+  .crew-chat-title{ display:none; }
+  .crew-chat-list{ background:transparent; border:0; padding:6px 0 0; height:calc(100vh - 520px); min-height:240px; gap:14px; }
+  .crew-sys{ align-self:center; }
+  .crew-sys span{ display:inline-block; background:#E3E8F0; color:#6B7690; border-radius:999px; padding:4px 14px; font-size:12px; }
+  .crew-win-wrap{ align-self:center; position:relative; padding-bottom:10px; display:flex; flex-direction:column; align-items:center; }
+  .crew-win{ display:flex; align-items:center; gap:8px; background:#EEF8DC; border:1px solid #CDE6A0; color:#12234F; border-radius:999px; padding:7px 14px 7px 8px; font-size:13px; font-weight:600; }
+  .crew-win-ck{ width:20px; height:20px; border-radius:50%; background:#8DC63F; color:#fff; display:flex; align-items:center; justify-content:center; font-size:12px; flex:none; }
+  .crew-win-wrap .crew-react-row{ margin-top:-6px; align-self:flex-end; }
+  .crew-msg-row{ display:flex; gap:8px; align-items:flex-end; max-width:90%; }
+  .crew-msg-row.mine{ align-self:flex-end; flex-direction:row-reverse; }
+  .crew-mini-av{ width:28px; height:28px; border-radius:50%; background:#CBD5E3; color:#3B4A63; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; flex:none; margin-bottom:18px; }
+  .crew-msg-name{ font-size:11.5px; color:#8A94AE; margin:0 0 2px 4px; }
+  .crew-msg-row.mine .crew-msg-name{ text-align:right; margin-right:4px; }
+  .crew-bubble{ position:relative; background:#fff; border-radius:18px 18px 18px 6px; padding:10px 14px; font-size:14.5px; color:#12234F; word-break:break-word; }
+  .crew-bubble.mine{ background:#DDEBC5; border-radius:18px 18px 6px 18px; }
+  .crew-more{ border:0; background:transparent; color:#B0B8CC; font-size:14px; padding:0 0 0 8px; min-height:0; }
+  .crew-react-row{ display:flex; gap:6px; margin-top:4px; flex-wrap:wrap; }
+  .crew-react{ border:1px solid #E1E6EF; background:#fff; border-radius:999px; padding:2px 9px; font-size:13px; min-height:0; color:#12234F; }
+  .crew-react.add{ color:#8A94AE; }
+  .crew-react.on{ background:#EEF8DC; border-color:#8DC63F; }
+  .crew-time{ font-size:11px; color:#8A94AE; margin:3px 0 0 4px; }
+  .crew-input{ background:#fff; border-top:1px solid #E3E8F0; margin:10px -16px 0; padding:10px 14px; align-items:center; }
+  .crew-input input{ border-radius:999px; background:#F4F6FA; border:1px solid #E3E8F0; padding:11px 16px; }
+  .crew-input button{ width:44px; height:44px; border-radius:50%; background:#8DC63F; display:flex; align-items:center; justify-content:center; padding:0; }
+  .crew-seg{ background:#E3E8F0; }
+  .crew-seg button.on{ background:#12234F; color:#fff; box-shadow:none; }
+  .crew-card-av{ width:44px; height:44px; border-radius:14px; background:#12234F; display:flex; align-items:center; justify-content:center; font-size:22px; flex:none; }
+  body.crew-mode .crew-step button, body.crew-mode .crew-pick-row{ border-color:#E3E8F0; }
+  body.crew-mode .btn-primary{ background:#8DC63F; border-color:#8DC63F; color:#fff; }
+  .crew-slot.f{ background:#EEF8DC; border-color:#CDE6A0; }
+  .crew-plus{ background:#8DC63F; }
 </style>
 </head>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -4754,6 +4816,7 @@ let lastRenderedView = null;
 function render(view, payload){
   if(challengeMode && !['category','category-group','nutrition-ask','nutrition-form','nutrition-results','water-ask','water-calc','water-form','challenge-personal','steps-form','custom-form','withhold-form','body-form'].includes(view)) challengeMode = false;
   if(currentView === 'crew-detail' && view !== 'crew-detail') stopCrewRealtime();
+  document.body.classList.toggle('crew-mode', ['crew-new','crew-join','crew-pick','crew-detail'].includes(view));
   currentView = view;
   const app = document.getElementById('app');
   if(view === 'dashboard') app.innerHTML = viewDashboard();
@@ -9571,6 +9634,10 @@ let crewJoinPreview = null;
 let myDisplayName = '';
 const CREW_EMOJI = ['👏', '🔥', '💪', '🙌'];
 const CREW_PICKABLE = ['custom', 'steps', 'water'];
+function crewHero(title, sub, backJs, rightHtml, inner){
+  return `<div class="crew-hero"><div class="crew-hero-row"><button class="crew-hero-back" onclick="${backJs}" aria-label="Back">${chevron()}</button>
+    <div style="flex:1; min-width:0;"><div class="crew-hero-title">${title}</div><div class="crew-hero-sub" id="crew-sub">${sub || ''}</div></div>${rightHtml || ''}</div>${inner || ''}</div>`;
+}
 function crewById(id){ return myCrews.find(c => c.id === id) || null; }
 function crewEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function crewPeriodWord(p){ return p === 'weekly' ? 'this week' : p === 'monthly' ? 'this month' : p === 'custom' ? 'this period' : 'today'; }
@@ -9822,7 +9889,7 @@ function crewCardHtml(c){
   const need = me.picked < c.goalsPerPerson;
   const badge = st.ended && st.perfect ? ' 🏅' : '';
   return `<div class="chc" onclick="openCrewDetail(${jsAttr(c.id)})">
-    <div class="chc-row"><div class="chc-badge">🤝</div>
+    <div class="chc-row"><div class="crew-card-av">🤝</div>
       <div class="chc-main"><div class="chc-title">${crewEsc(c.name)}${badge}</div><div class="chc-sub">${c.members.length} ${c.members.length === 1 ? 'person' : 'people'} · ${left}</div></div>
       ${need ? `<div class="chc-pill lead">Pick goals</div>` : `<div class="chc-pill">${me.done} of ${me.total} today</div>`}
     </div>
@@ -9839,13 +9906,12 @@ function openCrewNew(){
 function viewCrewNew(){
   const d = crewDraft;
   return `
-    <div class="wizard-head"><div class="back-btn" onclick="setChallengesTab('crews')">${chevron()}</div>
-      <div><div class="step-title">Start a crew</div><div class="step-sub">Everyone picks their own goals and the crew cheers each other on.</div></div></div>
+    ${crewHero('Start a crew', 'Everyone picks their own goals and the crew cheers each other on.', "setChallengesTab('crews')")}
     <div class="field"><label>Crew name</label><input type="text" id="crew-name" maxlength="60" placeholder="Spring Reset Crew" value="${crewEsc(d.name)}"></div>
     <div class="field"><label>How many goals will each person pick?</label>
       <div class="crew-step"><button onclick="crewBumpGoals(-1)" aria-label="Fewer">−</button><span id="crew-goals-n">${d.goals}</span><button onclick="crewBumpGoals(1)" aria-label="More">+</button></div>
       <div class="hint">Everyone in the crew picks the same number.</div></div>
-    <div class="field"><label>Crew ends on</label><input type="date" id="crew-end" style="width:100%;" value="${d.end}" min="${dateKey(addDays(new Date(), 2))}">
+    <div class="field"><label>Crew ends on</label><input type="date" id="crew-end" style="width:100%; padding:13px 14px; border:1.5px solid var(--line); border-radius:12px; font-size:16px; background:#fff;" value="${d.end}" min="${dateKey(addDays(new Date(), 2))}">
       <div class="hint">Everyone has 24 hours after joining to change their picks. Then goals are locked until this date.</div></div>
     <button class="btn btn-primary btn-block" onclick="createCrewNow()">Create crew</button>`;
 }
@@ -9874,8 +9940,7 @@ function openCrewJoin(prefill){
 }
 function viewCrewJoin(){
   return `
-    <div class="wizard-head"><div class="back-btn" onclick="setChallengesTab('crews')">${chevron()}</div>
-      <div><div class="step-title">Join a crew</div><div class="step-sub">Enter the 6 character code from your invite.</div></div></div>
+    ${crewHero('Join a crew', 'Enter the 6 character code from your invite.', "setChallengesTab('crews')")}
     <div class="field"><label>Crew code</label><input type="text" id="crew-code" maxlength="6" autocapitalize="characters" autocomplete="off" style="letter-spacing:4px; text-transform:uppercase; font-weight:700;" value="${crewEsc(window._crewJoinCode || '')}" oninput="window._crewJoinCode=this.value"></div>
     <button class="btn btn-primary btn-block" onclick="crewLookupCode()">Find crew</button>
     <div id="crew-join-result" style="margin-top:16px;"></div>`;
@@ -9929,8 +9994,7 @@ function viewCrewPick(){
   }).join('');
   const done = mine.length >= c.goalsPerPerson;
   return `
-    <div class="wizard-head"><div class="back-btn" onclick="openCrewDetail(${jsAttr(c.id)})">${chevron()}</div>
-      <div><div class="step-title">Pick ${c.goalsPerPerson} goals</div><div class="step-sub">${crewEsc(c.name)} · ${mine.length} of ${c.goalsPerPerson} chosen</div></div></div>
+    ${crewHero('Pick ' + c.goalsPerPerson + ' goals', crewEsc(c.name) + ' · ' + mine.length + ' of ' + c.goalsPerPerson + ' chosen', 'openCrewDetail(' + jsAttr(c.id) + ')')}
     <div class="crew-note">${lockNote}<br>Everyone in the crew can see these goal names and whether you did them (done or not done, never numbers).</div>
     ${slots.join('')}
     ${done ? `<button class="btn btn-primary btn-block" style="margin-top:12px;" onclick="openCrewDetail(${jsAttr(c.id)})">Go to the crew</button>` : ''}
@@ -9982,13 +10046,10 @@ function viewCrewDetail(){
   const c = crewById(currentCrewId);
   if(!c) return `<div class="empty-state"><h2>Crew not found</h2><button class="btn btn-primary" onclick="setChallengesTab('crews')">Back</button></div>`;
   return `
-    <div class="wizard-head"><div class="back-btn" onclick="setChallengesTab('crews')">${chevron()}</div>
-      <div style="flex:1;"><div class="step-title">${crewEsc(c.name)}</div><div class="step-sub" id="crew-sub"></div></div>
-      <button class="ch-newpill" onclick="shareCrewInvite(${jsAttr(c.id)})">Invite</button></div>
+    ${crewHero(crewEsc(c.name), '', "setChallengesTab('crews')", `<button class="crew-invite" onclick="shareCrewInvite(${jsAttr(c.id)})">+ Invite</button>`, '<div id="crew-meter"></div>')}
     <div id="crew-top"></div>
-    <div class="crew-chat-title">Crew chat</div>
     <div id="crew-chat-list" class="crew-chat-list"></div>
-    <div class="crew-input"><input type="text" id="crew-msg" maxlength="500" placeholder="Say something nice" onkeydown="if(event.key==='Enter') crewSend()"><button onclick="crewSend()" aria-label="Send">➤</button></div>
+    <div class="crew-input"><input type="text" id="crew-msg" maxlength="500" placeholder="Message crew" onkeydown="if(event.key==='Enter') crewSend()"><button onclick="crewSend()" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="hint" style="text-align:center; margin-top:8px;">Be kind. Tap ⋯ on a message to report it or block someone.</div>`;
 }
 function crewRefreshTop(){
@@ -10004,18 +10065,23 @@ function crewRefreshTop(){
   const members = c.members.map(m => {
     const t = crewMemberToday(c, m.userId);
     const full = t.picked >= c.goalsPerPerson && t.done >= c.goalsPerPerson;
-    return `<button class="crew-mem ${full ? 'full' : ''}" onclick="openCrewMember(${jsAttr(c.id)}, ${jsAttr(m.userId)})"><span class="crew-av">${crewEsc((m.name || '?').trim().charAt(0).toUpperCase())}</span><span class="crew-mem-name">${crewEsc((m.name || 'Member').split(' ')[0])}${m.userId === currentUser.id ? ' (you)' : ''}</span><span class="crew-chip ${full ? 'on' : ''}">${t.picked < c.goalsPerPerson ? 'picking' : t.done + ' of ' + t.total}</span></button>`;
+    return `<button class="crew-mem ${full ? 'full' : ''}" onclick="openCrewMember(${jsAttr(c.id)}, ${jsAttr(m.userId)})"><span class="crew-av ${m.userId === currentUser.id ? 'me' : ''} ${full ? 'full' : ''}">${crewEsc((m.name || '?').trim().charAt(0).toUpperCase())}</span><span class="crew-mem-name">${crewEsc((m.name || 'Member').split(' ')[0])}${m.userId === currentUser.id ? ' (you)' : ''}</span><span class="crew-chip">${t.picked < c.goalsPerPerson ? 'picking' : t.done + ' of ' + t.total}</span></button>`;
   }).join('');
   const pct = Math.round(st.frac * 100);
   const status = !st.everyonePicked ? 'Waiting for everyone to pick their goals.'
     : st.ended ? (st.perfect ? '🏅 Perfect crew!' : 'Finished at ' + pct + '%')
     : st.missed === 0 ? '🔥 Perfect so far. Keep it going!'
     : `${st.missed} missed so far. A perfect finish needs every check-in, so the badge is out of reach this time. Keep supporting each other.`;
+  const circ = 2 * Math.PI * 25, off = circ * (1 - st.frac);
+  const meter = document.getElementById('crew-meter');
+  if(meter) meter.innerHTML = `<div class="crew-meter"><div class="crew-ring"><svg width="62" height="62" viewBox="0 0 62 62"><circle cx="31" cy="31" r="25" fill="none" stroke="#3A4C82" stroke-width="7"/><circle cx="31" cy="31" r="25" fill="none" stroke="#8DC63F" stroke-width="7" stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 31 31)"/></svg><span>${pct}%</span></div>
+    <div><div class="crew-meter-h">Crew goal</div><div class="crew-meter-s">Everyone finishes everything</div><div class="crew-meter-st">${status}</div></div></div>`;
+  const active = c.members.filter(m => crewMemberToday(c, m.userId).picked >= c.goalsPerPerson).length;
   el.innerHTML = `
     ${pickNote}
-    <div class="crew-meter"><div class="crew-meter-top"><b>Crew goal: everyone finishes everything</b><span>${pct}%</span></div>
-      <div class="chc-bar"><div style="width:${pct}%;"></div></div><div class="hint" style="margin:6px 0 0;">${status}</div></div>
-    <div class="crew-mems">${members}</div>`;
+    <div class="crew-prog-head"><span>CREW PROGRESS</span><b>${active} active</b></div>
+    <div class="crew-mems">${members}</div>
+    <div class="crew-chat-title">Crew chat</div>`;
 }
 function openCrewMember(crewId, userId){
   const c = crewById(crewId); const m = c.members.find(x => x.userId === userId);
@@ -10036,6 +10102,16 @@ async function crewCheer(crewId, name){
 }
 
 // ---- chat ----
+function crewTime(iso){ try{ return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }catch(e){ return ''; } }
+function crewReactChips(m, rs, open){
+  const have = CREW_EMOJI.map(e => ({ e, n: rs.filter(r => r.emoji === e).length, mine: rs.some(r => r.emoji === e && r.user_id === currentUser.id) }));
+  const shown = open ? have : have.filter(x => x.n > 0);
+  const chips = shown.map(x => `<button class="crew-react ${x.mine ? 'on' : ''}" onclick="crewToggleReact(${jsAttr(m.id)}, ${jsAttr(x.e)})">${x.e}${x.n ? ' ' + x.n : ''}</button>`).join('');
+  const plus = open ? '' : `<button class="crew-react add" onclick="crewOpenPicker(${jsAttr(m.id)})" aria-label="React">☺+</button>`;
+  return `<div class="crew-react-row">${chips}${plus}</div>`;
+}
+let crewPickerOpen = null;
+function crewOpenPicker(id){ crewPickerOpen = (crewPickerOpen === id ? null : id); crewRenderChat(false); }
 function crewRenderChat(scroll){
   const el = document.getElementById('crew-chat-list');
   if(!el) return;
@@ -10046,12 +10122,16 @@ function crewRenderChat(scroll){
   const visible = crewMsgs.filter(m => !m.deleted_at && !crewBlocked.has(m.user_id));
   if(!visible.length){ el.innerHTML = `<div class="hint" style="text-align:center; padding:18px 0;">No messages yet. Say hi!</div>`; return; }
   el.innerHTML = visible.map(m => {
-    if(m.kind === 'system') return `<div class="crew-sys">${crewEsc(m.body)}</div>`;
+    if(m.kind === 'system') return `<div class="crew-sys"><span>${crewEsc(m.body)}</span></div>`;
     const rs = reactBy[m.id] || [];
-    const chips = CREW_EMOJI.map(e => { const n = rs.filter(r => r.emoji === e).length; const mine = rs.some(r => r.emoji === e && r.user_id === currentUser.id); return `<button class="crew-react ${mine ? 'on' : ''}" onclick="crewToggleReact(${jsAttr(m.id)}, ${jsAttr(e)})">${e}${n ? ' ' + n : ''}</button>`; }).join('');
+    const open = crewPickerOpen === m.id;
     const mineMsg = m.user_id === currentUser.id;
-    if(m.kind === 'win') return `<div class="crew-win"><div>🎉 ${crewEsc(m.body)}</div><div class="crew-react-row">${chips}</div></div>`;
-    return `<div class="crew-msg ${mineMsg ? 'mine' : ''}"><div class="crew-msg-top"><b>${crewEsc(String(nameOf(m.user_id)).split(' ')[0])}</b><button class="crew-more" onclick="crewMessageMenu(${jsAttr(m.id)})" aria-label="More">⋯</button></div><div>${crewEsc(m.body)}</div><div class="crew-react-row">${chips}</div></div>`;
+    if(m.kind === 'win') return `<div class="crew-win-wrap"><div class="crew-win"><span class="crew-win-ck">✓</span><span>${crewEsc(m.body)}</span></div>${crewReactChips(m, rs, open)}</div>`;
+    const nm = String(nameOf(m.user_id)); const first = nm.split(' ')[0];
+    return `<div class="crew-msg-row ${mineMsg ? 'mine' : ''}"><div class="crew-mini-av">${crewEsc(first.charAt(0).toUpperCase())}</div>
+      <div class="crew-msg-col"><div class="crew-msg-name">${crewEsc(mineMsg ? 'You' : first)}</div>
+      <div class="crew-bubble ${mineMsg ? 'mine' : ''}">${crewEsc(m.body)}<button class="crew-more" onclick="crewMessageMenu(${jsAttr(m.id)})" aria-label="More">⋯</button></div>
+      ${crewReactChips(m, rs, open)}<div class="crew-time">${crewTime(m.created_at)}</div></div></div>`;
   }).join('');
   if(scroll) el.scrollTop = el.scrollHeight;
 }
@@ -10064,6 +10144,7 @@ async function crewSend(){
   if(!ok){ showToast("Couldn't send that."); inp.value = text; }
 }
 async function crewToggleReact(messageId, emoji){
+  crewPickerOpen = null;
   const mine = crewReacts.find(r => r.message_id === messageId && r.emoji === emoji && r.user_id === currentUser.id);
   if(mine){
     crewReacts = crewReacts.filter(r => r !== mine); crewRenderChat(false);
