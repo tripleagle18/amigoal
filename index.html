@@ -10183,7 +10183,8 @@ async function crewDeleteMsg(messageId){
 async function shareCrewInvite(id){
   const c = crewById(id); if(!c) return;
   const link = 'https://tripleagle18.github.io/amigoal/?crew=' + c.joinCode;
-  const text = `Join my GoRally crew "${c.name}"! Open the GoRally app, go to Challenges > Crews > Join with code, and enter ${c.joinCode}. Or tap: ${link}`;
+  const TF = 'https://testflight.apple.com/join/tAcZmq5z';
+  const text = `Join my GoRally crew "${c.name}"!\n\n1) Install the app: ${TF}\n2) Open GoRally and sign up\n3) Tap Challenges, then Crews, then "Join with code" and enter ${c.joinCode}\n\nOr use it in your browser: ${link}`;
   try{
     if(navigator.share){ await navigator.share({ text }); return; }
   }catch(e){ if(e && e.name === 'AbortError') return; }
