@@ -5780,6 +5780,7 @@ function goalStatsHeaderHtml(g){
     <div class="stat-hero">
       <div class="stat-hero-emoji">${emoji}</div>
       <div class="modal-title" style="margin-bottom:0;">${g.title}</div>
+      <div style="margin:2px 0 4px;"><a href="#" onclick="closeModal(); openRenameGoal(${jsAttr(g.id)}); return false;" style="font-size:12.5px; color:var(--navy); font-weight:700;">Rename</a></div>
       <div class="stat-hero-since">Started ${created.toLocaleDateString([], {month:'long', day:'numeric', year:'numeric'})} · Day ${dayNum}</div>
     </div>
   `;
@@ -7168,6 +7169,32 @@ function editGoal(id){
     render('withhold-form');
   }
 }
+function openRenameGoal(id){
+  const g = goals.find(x => x.id === id); if(!g) return;
+  openModal(`<div class="modal-title">Rename goal</div>
+    <div class="modal-desc">Pick a name that tells your goals apart. It also updates in any crew this goal is in.</div>
+    <div class="field"><input type="text" id="rename-goal-input" maxlength="40" value="${String(g.title).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" onkeydown="if(event.key==='Enter') saveRenameGoal(${jsAttr(id)})"></div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveRenameGoal(${jsAttr(id)})">Save name</button></div>`);
+  setTimeout(() => { const el = document.getElementById('rename-goal-input'); if(el){ el.focus(); el.select(); } }, 80);
+}
+async function saveRenameGoal(id){
+  const g = goals.find(x => x.id === id); if(!g) return;
+  const el = document.getElementById('rename-goal-input');
+  const name = ((el && el.value) || '').trim().slice(0, 40);
+  if(!name){ showToast('Please type a name'); return; }
+  if(name === g.title){ closeModal(); return; }
+  const { error } = await sbClient.from('goals').update({ label: name }).eq('id', id);
+  if(error){ showToast("Couldn't rename: " + error.message); return; }
+  g.title = name;
+  // keep the copy of the name that crews show in step
+  try{
+    await sbClient.from('crew_goals').update({ label: name }).eq('goal_id', id).eq('user_id', currentUser.id);
+    (myCrews || []).forEach(c => c.goals.forEach(cg => { if(cg.goalId === id && cg.userId === currentUser.id) cg.label = name; }));
+  }catch(e){}
+  closeModal();
+  showToast('Renamed');
+  render(currentView);
+}
 function deleteGoal(id){
   const g = goals.find(x => x.id === id);
   if(!g) return;
@@ -8513,7 +8540,7 @@ function profileGoalsListSectionHtml(){
   const sorted = [...goals].sort((a,b) => (order[a.category]??9) - (order[b.category]??9));
   return `
     <div class="profile-section">
-      <h2>Your goals <span style="font-weight:400; color:var(--muted); font-size:12.5px;">(tap ✎ to edit)</span></h2>
+      <h2>Your goals <span style="font-weight:400; color:var(--muted); font-size:12.5px;">(Aa renames, ✎ edits)</span></h2>
       ${sorted.map(g => `
         <div class="goal-row">
           <span class="label" style="display:flex; flex-direction:column; align-items:flex-start; gap:2px;">
@@ -8521,6 +8548,7 @@ function profileGoalsListSectionHtml(){
             <span style="font-size:12px;">${CATEGORY_LABEL[g.category]||''}</span>
           </span>
           <div class="val-group">
+            <button class="icon-btn" onclick="openRenameGoal('${g.id}')" aria-label="Rename goal" style="font-size:12px; font-weight:800;">Aa</button>
             <button class="icon-btn" onclick="editGoal('${g.id}')" aria-label="Edit goal">✎</button>
             <button class="icon-btn" onclick="deleteGoal('${g.id}')" aria-label="Delete goal" style="color:#B4432F;">🗑</button>
           </div>
@@ -10035,6 +10063,9 @@ function startCrewRealtime(id){
           const pm = /^Perfect (day|week) (\d{4}-\d{2}-\d{2})/.exec(row.body || '');
           if(pm){ const cr = crewById(id); if(cr){ crewMarkSeen(id, pm[1], pm[2]); crewShowPerfectCard(cr, pm[1], [pm[2]]); } }
         }
+        if(payload.eventType === 'INSERT' && row.kind === 'system' && /changed the end date/.test(row.body || '')){
+          loadCrews().then(() => { if(currentView === 'crew-detail') crewRefreshTop(); });
+        }
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'crew_reactions', filter: 'crew_id=eq.' + id }, async () => {
         await crewLoadReactions(id); crewRenderChat(false);
@@ -10135,13 +10166,33 @@ function openCrewJoin(prefill){
 function viewCrewJoin(){
   return `
     ${crewHero('Join a crew', 'Enter the 6 character code from your invite.', "setChallengesTab('crews')")}
-    <div class="field"><label>Crew code</label><input type="text" id="crew-code" maxlength="6" autocapitalize="characters" autocomplete="off" style="letter-spacing:4px; text-transform:uppercase; font-weight:700;" value="${crewEsc(window._crewJoinCode || '')}" oninput="window._crewJoinCode=this.value"></div>
+    <div class="field"><label>Crew code</label><input type="text" id="crew-code" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="K7M2QX" style="letter-spacing:4px; text-transform:uppercase; font-weight:700;" value="${crewEsc(window._crewJoinCode || '')}" oninput="crewCodeTyped(this)"></div>
+    <div class="hint" style="margin-top:-6px;">Tip: you can paste the whole invite text here and we'll find the code.</div>
     <button class="btn btn-primary btn-block" onclick="crewLookupCode()">Find crew</button>
     <div id="crew-join-result" style="margin-top:16px;"></div>`;
 }
+// Pulls the 6-character crew code out of whatever was typed or pasted (a bare code, the whole invite text, or the web link).
+function crewExtractCode(raw){
+  const t = String(raw || '').toUpperCase();
+  const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const six = '([' + AL + ']{6})';
+  let m = t.match(new RegExp('CREW=' + six));
+  if(!m) m = t.match(new RegExp('CREW CODE:?\\s*' + six + '(?![A-Z0-9])'));
+  if(!m) m = t.match(new RegExp('ENTER\\s+' + six + '(?![A-Z0-9])'));
+  if(m) return m[1];
+  const plain = t.replace(/[^A-Z0-9]/g, '');
+  if(plain.length <= 6) return plain;
+  const toks = t.match(new RegExp('(?<![A-Z0-9])[' + AL + ']{6}(?![A-Z0-9])', 'g')) || [];
+  return toks.find(x => /[0-9]/.test(x)) || toks[toks.length - 1] || plain.slice(0, 6);
+}
+function crewCodeTyped(el){
+  const v = el.value;
+  if(v.length > 6 || /[^A-Za-z0-9]/.test(v)){ const c = crewExtractCode(v); el.value = c; }
+  window._crewJoinCode = el.value;
+}
 async function crewLookupCode(){
   const el = document.getElementById('crew-code');
-  const code = ((el && el.value) || window._crewJoinCode || '').trim().toUpperCase();
+  const code = crewExtractCode((el && el.value) || window._crewJoinCode || '');
   const out = document.getElementById('crew-join-result');
   if(!out) return;
   if(code.length < 6){ out.innerHTML = `<div class="hint">Codes have 6 characters.</div>`; return; }
@@ -10260,6 +10311,7 @@ async function openCrewDetail(id){
   render('crew-detail');
   const c = crewById(id);
   if(c && c.goals.filter(g => g.userId === currentUser.id).length < c.goalsPerPerson && todayKey() <= c.endDate && window._crewPickFresh){ window._crewPickFresh = false; }
+  loadCrews().then(() => { if(currentView === 'crew-detail' && currentCrewId === id) crewRefreshTop(); }).catch(() => {});
   await crewLoadMessages(id);
   crewRenderChat(true);
   startCrewRealtime(id);
@@ -10271,7 +10323,7 @@ function viewCrewDetail(){
   if(!c) return `<div class="empty-state"><h2>Crew not found</h2><button class="btn btn-primary" onclick="setChallengesTab('crews')">Back</button></div>`;
   return `
     <div class="crew-pin">
-      ${crewHero(crewEsc(c.name), '', "setChallengesTab('crews')", `<button class="crew-invite" onclick="shareCrewInvite(${jsAttr(c.id)})">+ Invite</button>`, '<div id="crew-meter"></div>')}
+      ${crewHero(crewEsc(c.name), '', "setChallengesTab('crews')", `${c.organizerId === currentUser.id ? `<button class="crew-invite" style="padding:8px 11px;" onclick="openCrewEdit(${jsAttr(c.id)})" aria-label="Edit crew">✎ Edit</button>` : ''}<button class="crew-invite" onclick="shareCrewInvite(${jsAttr(c.id)})">+ Invite</button>`, '<div id="crew-meter"></div>')}
       <div id="crew-mems-wrap"></div>
     </div>
     <div id="crew-top"></div>
@@ -10310,6 +10362,32 @@ function crewRefreshTop(){
   el.innerHTML = `
     ${pickNote}
     <div class="crew-chat-title">Crew chat</div>`;
+}
+function openCrewEdit(id){
+  const c = crewById(id); if(!c || c.organizerId !== currentUser.id) return;
+  const min = todayKey(), max = dateKey(addDays(new Date(), 366));
+  openModal(`<div class="modal-title">Edit crew</div>
+    <div class="modal-desc">You started this crew, so only you can change when it ends. Everyone sees the new date.</div>
+    <div class="field"><label>Crew ends on</label><input type="date" id="crew-end-input" min="${min}" max="${max}" value="${c.endDate}"></div>
+    <div class="hint">Started ${c.startDate}. The start date can't be changed.</div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="crewSaveEnd(${jsAttr(id)})">Save</button></div>`);
+}
+async function crewSaveEnd(id){
+  const c = crewById(id); if(!c) return;
+  const el = document.getElementById('crew-end-input');
+  const v = el && el.value;
+  if(!v){ showToast('Pick an end date'); return; }
+  if(v < todayKey()){ showToast("The end date can't be in the past"); return; }
+  if(v > dateKey(addDays(new Date(), 366))){ showToast('Pick a date within a year'); return; }
+  if(v === c.endDate){ closeModal(); return; }
+  const { error } = await sbClient.from('crews').update({ end_date: v }).eq('id', id);
+  if(error){ showToast("Couldn't save: " + error.message); return; }
+  c.endDate = v;
+  closeModal();
+  const nice = parseDateKey(v).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  await crewPostMessage(id, 'system', `${crewMyName()} changed the end date to ${nice}`);
+  crewRefreshTop();
+  showToast('End date updated');
 }
 function crewExplainMeter(){
   const c = crewById(currentCrewId); if(!c) return;
@@ -10478,7 +10556,7 @@ async function shareCrewInvite(id){
   const c = crewById(id); if(!c) return;
   const link = 'https://tripleagle18.github.io/amigoal/?crew=' + c.joinCode;
   const TF = 'https://testflight.apple.com/join/tAcZmq5z';
-  const text = `Join my GoRally crew "${c.name}"!\n\n1) Install the app: ${TF}\n2) Open GoRally and sign up\n3) Tap Challenges, then Crews, then "Join with code" and enter ${c.joinCode}\n\nOr use it in your browser: ${link}`;
+  const text = `Join my GoRally crew "${c.name}"!\n\nSTEP 1: Tap this link to install the app. There is nothing to type. If TestFlight asks you to install it first, do that, then tap the link again:\n${TF}\n\nSTEP 2: Open GoRally and sign up.\n\nSTEP 3: Tap Challenges, then Crews, then "Join with code". Type the crew code inside GoRally (not in TestFlight):\nCrew code: ${c.joinCode}\n\nNo iPhone? Use it in your browser instead (the code fills in for you):\n${link}`;
   try{
     if(navigator.share){ await navigator.share({ text }); return; }
   }catch(e){ if(e && e.name === 'AbortError') return; }
